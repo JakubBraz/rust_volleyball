@@ -1,10 +1,13 @@
-[gd_scene load_steps=15 format=3 uid="uid://ppqquo717e48"]
+[gd_scene load_steps=19 format=3 uid="uid://ppqquo717e48"]
 
 [ext_resource type="PackedScene" uid="uid://d08gmgt2styab" path="res://volleyball_scene.blend" id="1_jre5q"]
 [ext_resource type="Script" uid="uid://d2fkpknc8jeap" path="res://volleyball_scene.gd" id="2_5ux4d"]
 [ext_resource type="Texture2D" uid="uid://cuhmdek7jxtnq" path="res://kloofendal_overcast_1k.exr" id="2_ptmeg"]
 [ext_resource type="Script" uid="uid://dhi2qtv4np6lx" path="res://joint_root_1.gd" id="4_v1tws"]
 [ext_resource type="PackedScene" uid="uid://cqm2tfw80j3bg" path="res://bird_scene.tscn" id="5_b0ply"]
+[ext_resource type="Script" uid="uid://cfwwia1q257r0" path="res://path_follow_3d.gd" id="5_cblcc"]
+[ext_resource type="PackedScene" uid="uid://cpskhhylrv5gv" path="res://character_scene.tscn" id="7_kme6u"]
+[ext_resource type="Script" uid="uid://b1gfwb4ythouj" path="res://character.gd" id="8_kme6u"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_ptmeg"]
 panorama = ExtResource("2_ptmeg")
@@ -35,6 +38,14 @@ size = Vector3(0.2, 0.2, 0.2)
 
 [sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_cblcc"]
 points = PackedVector3Array(0.1, 0.1, 0.1, 0.1, 0.1, -0.1, -0.1, 0.1, 0.1, 0.1, -0.1, 0.1, 0.1, -0.1, -0.1, -0.1, 0.1, -0.1, -0.1, -0.1, 0.1, -0.1, -0.1, -0.1)
+
+[sub_resource type="Curve3D" id="Curve3D_cblcc"]
+closed = true
+_data = {
+"points": PackedVector3Array(-2.196456, 0.2614231, 1.1866794, 2.196456, -0.2614231, -1.1866794, 0, 0, 0, 1.6242924, 0, 0.8239169, -1.6242924, 0, -0.8239169, 0.030159354, 0, -4.3425756, 1.03578, 0, -0.9886999, -1.03578, 0, 0.9886999, -4.0423408, 0, -4.3896565, -0.98869896, 0, -0.68267345, 0.98869896, 0, 0.68267345, -3.8775573, 0, -0.12883234),
+"tilts": PackedFloat32Array(0, 0, 0, 0)
+}
+point_count = 4
 
 [node name="volleyball_scene" node_paths=PackedStringArray("parent_character_1", "parent_character_2", "ball") instance=ExtResource("1_jre5q")]
 script = ExtResource("2_5ux4d")
@@ -117,7 +128,44 @@ mesh = SubResource("BoxMesh_b0ply")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="joint_node_2_1" index="1"]
 shape = SubResource("ConvexPolygonShape3D_cblcc")
 
-[node name="bird2" parent="." index="26" instance=ExtResource("5_b0ply")]
-transform = Transform3D(0.35355338, 0.09150637, 0.34150633, 0, 0.4829629, -0.12940955, -0.35355338, 0.09150637, 0.34150633, -3.476561, 3.5595245, 1.6950116)
+[node name="Path3D" type="Path3D" parent="." index="26"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.012342453, 0)
+curve = SubResource("Curve3D_cblcc")
 
-[editable path="bird2"]
+[node name="PathFollow3D" type="PathFollow3D" parent="Path3D" index="0"]
+transform = Transform3D(0.47533154, 0.09162758, -0.87501985, -3.72528e-09, 0.99455994, 0.10414521, 0.87980366, -0.049503632, 0.47274703, 0, 0, 0)
+script = ExtResource("5_cblcc")
+
+[node name="bird2" parent="Path3D/PathFollow3D" index="0" instance=ExtResource("5_b0ply")]
+transform = Transform3D(0.23765393, -1.8625091e-09, 0.43988279, 0.045811474, 0.49724475, -0.02475073, -0.4374878, 0.052068908, 0.23636314, -1.0747895e-08, 2.869427, 0.3004716)
+
+[node name="Skeleton3D" parent="Path3D/PathFollow3D/bird2/Armature" index="0"]
+bones/2/rotation = Quaternion(-5.98388e-15, 0, 0, 1)
+bones/3/rotation = Quaternion(7.47985e-15, 0, 0, 1)
+bones/4/rotation = Quaternion(1, 0, 0, -1.09278515e-08)
+bones/5/rotation = Quaternion(1.7763568e-15, 0, 0, 1)
+bones/7/rotation = Quaternion(0, -3.5527137e-15, 0, 1)
+bones/8/rotation = Quaternion(-0.0295312, -4.2860254e-08, -2.458301e-11, 0.9995639)
+bones/9/rotation = Quaternion(-0.035809822, -1.6901264e-08, 2.1112985e-09, 0.99935865)
+bones/11/rotation = Quaternion(0, 3.5527137e-15, 0, 1)
+bones/12/rotation = Quaternion(-0.0295312, 4.2860254e-08, 2.458301e-11, 0.9995639)
+bones/13/rotation = Quaternion(-0.035809822, 1.6901264e-08, -2.1112985e-09, 0.99935865)
+
+[node name="bird" parent="Path3D/PathFollow3D/bird2/Armature/Skeleton3D" index="0"]
+transform = Transform3D(-0.7061311, -0.7080811, 0, 0.7080811, -0.7061311, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="CharacterScene" parent="." index="28" instance=ExtResource("7_kme6u")]
+transform = Transform3D(-0.5027484, 0, 0.8644328, 0, 1, 0, -0.8644328, 0, -0.5027484, -4.763131, 1.5, 6.9350576)
+
+[node name="character" parent="CharacterScene" index="0"]
+script = ExtResource("8_kme6u")
+
+[node name="CharacterScene2" parent="." index="29" instance=ExtResource("7_kme6u")]
+transform = Transform3D(0.5449171, 0, 0.8384899, 0, 1, 0, -0.8384899, 0, 0.5449171, -4.763131, 1.5, 0.97862005)
+
+[node name="character" parent="CharacterScene2" index="0"]
+script = ExtResource("8_kme6u")
+
+[editable path="Path3D/PathFollow3D/bird2"]
+[editable path="CharacterScene"]
+[editable path="CharacterScene2"]
