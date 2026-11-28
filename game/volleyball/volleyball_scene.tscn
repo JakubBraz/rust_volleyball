@@ -1,4 +1,4 @@
-[gd_scene load_steps=21 format=3 uid="uid://ppqquo717e48"]
+[gd_scene load_steps=22 format=3 uid="uid://ppqquo717e48"]
 
 [ext_resource type="PackedScene" uid="uid://d08gmgt2styab" path="res://volleyball_scene.blend" id="1_jre5q"]
 [ext_resource type="Script" uid="uid://d2fkpknc8jeap" path="res://volleyball_scene.gd" id="2_5ux4d"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" uid="uid://b1gfwb4ythouj" path="res://character.gd" id="8_kme6u"]
 [ext_resource type="PackedScene" uid="uid://2ltcl56giqj4" path="res://character9.glb" id="9_jh4p5"]
 [ext_resource type="Script" uid="uid://qhhrwh3dha2g" path="res://eye_blink.gd" id="10_blink"]
+[ext_resource type="Script" path="res://arm_rig.gd" id="11_armrig"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_ptmeg"]
 panorama = ExtResource("2_ptmeg")
@@ -182,6 +183,66 @@ visible = false
 
 [node name="eyes_happy" parent="player_2/root" index="5"]
 visible = false
+
+[node name="arm_rig" type="Node3D" parent="player_2" node_paths=PackedStringArray("arm_left", "arm_right")]
+visible = false
+script = ExtResource("11_armrig")
+arm_left = NodePath("../root/arm_left")
+arm_right = NodePath("../root/arm_right")
+
+[node name="joint_root" type="StaticBody3D" parent="player_2/arm_rig"]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="player_2/arm_rig/joint_root"]
+mesh = SubResource("BoxMesh_5ux4d")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="player_2/arm_rig/joint_root"]
+shape = SubResource("ConvexPolygonShape3D_v1tws")
+
+[node name="joint_left" type="Generic6DOFJoint3D" parent="player_2/arm_rig"]
+node_a = NodePath("../joint_root")
+node_b = NodePath("../body_left")
+angular_limit_x/enabled = false
+angular_limit_y/enabled = false
+angular_limit_z/enabled = false
+angular_spring_x/enabled = true
+angular_spring_x/stiffness = 20.0
+angular_spring_y/enabled = true
+angular_spring_y/stiffness = 20.0
+angular_spring_z/enabled = true
+angular_spring_z/stiffness = 20.0
+
+[node name="body_left" type="RigidBody3D" parent="player_2/arm_rig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.59568375, -0.08082775, -0.014333845)
+mass = 0.2
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="player_2/arm_rig/body_left"]
+mesh = SubResource("BoxMesh_v1tws")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="player_2/arm_rig/body_left"]
+shape = SubResource("ConvexPolygonShape3D_b0ply")
+
+[node name="joint_right" type="Generic6DOFJoint3D" parent="player_2/arm_rig"]
+node_a = NodePath("../joint_root")
+node_b = NodePath("../body_right")
+angular_limit_x/enabled = false
+angular_limit_y/enabled = false
+angular_limit_z/enabled = false
+angular_spring_x/enabled = true
+angular_spring_x/stiffness = 20.0
+angular_spring_y/enabled = true
+angular_spring_y/stiffness = 20.0
+angular_spring_z/enabled = true
+angular_spring_z/stiffness = 20.0
+
+[node name="body_right" type="RigidBody3D" parent="player_2/arm_rig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5934778, -0.08082775, -0.014333845)
+mass = 0.2
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="player_2/arm_rig/body_right"]
+mesh = SubResource("BoxMesh_v1tws")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="player_2/arm_rig/body_right"]
+shape = SubResource("ConvexPolygonShape3D_b0ply")
 
 [editable path="Path3D/PathFollow3D/bird2"]
 [editable path="CharacterScene"]
