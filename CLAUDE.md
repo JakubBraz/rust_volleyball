@@ -1,0 +1,115 @@
+# Rust Volleyball
+
+Online 2-player volleyball game in the style of Blobby Volley. A **Rust server is authoritative**: it runs the 2D physics, scoring and matchmaking. A **Godot 4.5 client** sends key presses and renders the state it receives in 3D. Clients never simulate gameplay themselves.
+
+## Working agreements
+
+- Keep changes focused. Godot already creates noisy diffs, so don't touch `.tscn`/`.import`/`project.godot` unless the task needs it.
+
+## Repository layout
+
+```
+rust_volleyball/              repo root
+├── CLAUDE.md
+├── .gitattributes            Git LFS rules (binary assets)
+├── rust_volleyball/          Rust crate: game server + debug tools
+│   └── src/
+│       ├── lib.rs            GameState: rapier2d world, rules, scoring, input handling
+│       ├── server_logic.rs   Logic thread: lobby/matchmaking, boards, game-state fan-out
+│       ├── udp_server.rs     UDP receive loop, UDP sender, packet parsing/serialization (+ unit test)
+│       ├── tcp_server.rs     Tokio TCP: player IDs, pings/timeouts, 100 Hz logic tick
+│       └── bin/
+│           ├── starter.rs       Server entry point (TODO list at the top of the file)
+│           ├── debug_render.rs  Local game without networking, macroquad renderer
+│           └── debug_client.rs  macroquad network client, for testing the server without Godot
+└── game/volleyball/          Godot 4.5 project (open project.godot here)
+    ├── volleyball_scene.tscn + volleyball_scene.gd   MAIN scene + current network client
+    ├── volleyball_scene_debug.tscn                   Debug copy of the main scene
+    ├── main_scene.tscn + main_scene.gd               OLD UDP-only client (legacy, hardcoded IP)
+    ├── character_scene.tscn, character.gd, character.glb   Player character (random eye-blink animation)
+    ├── bird_scene.tscn, bird.glb, path_follow_3d.gd  Decorative bird flying along a Path3D
+    ├── joint_root_1.gd, arm_*.gd, parent_character_1.gd    Physics arms (Generic6DOF joints) following the player
+    └── *.hdr / *.exr         Sky HDRIs
+```
+
+## Commands
+
+Run from `rust_volleyball/` (the crate dir, not the repo root):
+
+```bash
+cargo run --bin starter         # game server, logs at debug level by default (RUST_LOG to override)
+cargo run --bin debug_render    # offline game: P1 arrows (Up = jump), P2 A/D/W; Space = debug push on the ball; R resets; Esc quits
+cargo run --bin debug_client    # network test client against 127.0.0.1
+cargo test                      # only test: udp_server::test::test_parse_packet
+cargo build --release
+```
+
+- Toolchain: edition 2024. The code uses let-chains (`if let … && …`), so it needs a recent stable Rust (it builds on 1.92).
+- `Cargo.lock` is gitignored. Since the crate ships a binary, it should probably be committed; ask before changing that.
+- The build currently gives ~20 warnings (unused variables/imports). These aren't regressions.
+
+Godot: open `game/volleyball/project.godot` in Godot 4.5 and press F5 (main scene = `volleyball_scene.tscn`). Start the server first. Export presets: Windows and macOS, with output **outside the repo** in `../../../../rust_volleyball_exe/`.
+
+## Architecture (server)
+
+`starter.rs` spawns 4 threads, which communicate over `std::sync::mpsc` channels:
+
+1. **UDP receiver** (`udp_server::start`) parses 32-byte packets and forwards `LogicMessage::PlayerMsg` to the logic thread.
+2. **UDP sender** (`udp_server::start_sender`) keeps `player_id → SocketAddr` and sends board assignments and state packets.
+3. **TCP server** (`tcp_server`, Tokio current-thread runtime) gives each connection a random `u64` player ID and tracks pings (disconnect after 30 s without one). It also emits `LogicMessage::CalculateBoard` at **100 Hz**.
+4. **Logic** (`server_logic::start`) holds the single-slot lobby and `boards: HashMap<board_id, (p1, p2, GameState)>`. On each tick it steps every board and sends the state to both players.
+
+`GameState::step()` runs a fixed **60 Hz** physics step (`TIME_STEP`), with as many steps as wall-clock time allows. It returns `true` if it stepped, and the state is broadcast only then.
+
+### Game rules (`lib.rs`)
+- 2D world: court from x=0 to x=8, net at x=4 (height 2), ground at y=0. Player 1 starts at x=6, player 2 at x=2.
+- Players are balls (r=0.5) and the ball has r=0.25. An invisible middle wall in collision `GROUP_2` blocks players but not the ball (`GROUP_1`).
+- The ball has no gravity until a player touches it or `GRAVITY_AFTER` (180 frames) passes.
+- `ball_touch` (bool: `true` = player 1 touched last) decides who scores on a ground hit. The first player to `POINT_LIMIT` = 10 wins. The point resets after `POINT_RESET` = 180 frames.
+- Movement: left/right inputs are held flags (`player_input`) turned into forces in `control_player`, capped at `MAX_SPEED`. Jump is an impulse, only applied when touching the ground.
+
+## Network protocol
+
+The protocol is custom binary and **little-endian**. The client and server must match byte for byte, so whenever you change one side, change the other too (`udp_server.rs` ↔ `volleyball_scene.gd`, and `debug_client.rs`).
+
+Ports: **TCP 12541** and **UDP 12542**, server binds `0.0.0.0`. Client host is `TCP_HOST`/`UDP_HOST` at the top of `volleyball_scene.gd`. It's currently `127.0.0.1`, with the remote server IP commented out.
+
+**Client → server** (32 bytes, over TCP or UDP): `magic ":):P:D" [58,41,58,80,58,68]` (6) + opcode (2) + player_id u64 (8) + board_id u64 (8) + padding (8)
+
+| Opcode | Meaning | Channel |
+|---|---|---|
+| `13,22` | Player ID request | TCP |
+| `96,22` | Ping (client sends every 20 s) | TCP |
+| `11,13` | Game request (join lobby) | UDP |
+| `17,23` / `25,99` | Left pressed / released | UDP |
+| `37,31` / `67,58` | Right pressed / released | UDP |
+| `97,33` | Jump | UDP |
+
+**Server → client:**
+- TCP, 8 bytes: player ID u64 (response to the ID request). Later, another 8 bytes: opponent ID, sent when a match starts.
+- UDP, 32 bytes, board assignment: `[12,64,13,56]` + player_id u64 + board_id u64.
+- UDP, 64 bytes, game state: ball_radius f32, ball x/y f32, player_radius f32, p1 x/y f32, p2 x/y f32, score1 u32, score2 u32, game_over u8 (byte 40).
+
+Flow: TCP connect → ID request → receive ID → UDP game request → board assignment (when the 2nd player joins) → send inputs and receive state over UDP. Keep pinging over TCP.
+
+## Godot client notes
+
+- The client maps server 2D to Godot 3D like this: **server x → Godot z**, server y → Godot y (`_update_node_positions`).
+- Left/right are **deliberately swapped** in `_handle_input` (`ui_left` sends RIGHT opcodes) to make up for the camera orientation. Don't "fix" this without also changing the camera or mapping.
+- `volleyball_scene.gd` exports `parent_character_1`, `parent_character_2` and `ball`, which are assigned in the scene. Visual characters, arms and joints follow these nodes.
+- The Godot editor rewrites `.tscn`, `.import` and `project.godot` on ordinary UI clicks. Expect noise in `git status`.
+
+## Assets & Git LFS
+
+- LFS tracks `*.blend *.glb *.gltf *.fbx *.hdr *.exr *.png *.jpg *.jpeg *.wav *.ogg *.mp3` (root `.gitattributes`). Run `git lfs install` once per clone.
+- `*.blend[0-9]*` (Blender auto-backups) are gitignored.
+- **Agreed direction:** Godot uses **only `.glb`** files. `.blend` sources stay in git (LFS) for backup but move to `assets_src/` at the repo root, outside the Godot project, so Godot never imports them.
+- **Open TODO:** `volleyball_scene.tscn` and `volleyball_scene_debug.tscn` still instance `res://volleyball_scene.blend` directly (Godot's Blender importer). To finish the migration: export `volleyball_scene.glb` from Blender, update both scenes to use it (new UID; check that node paths still match), then move the `.blend` to `assets_src/`.
+- Old full-size binary versions are still in git history from before LFS. Rewriting history with `git lfs migrate` was deliberately left for later.
+
+## Known issues / TODOs
+
+See the comment block at the top of `src/bin/starter.rs`. Highlights:
+- Finished games are never cleaned up after game over. Boards are only dropped when both players disconnect.
+- The board assignment UDP packet is sent only once, with no retry.
+- Clients send `board_id` and IDs in packets even though the server could look them up itself.
