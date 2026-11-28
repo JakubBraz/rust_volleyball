@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3 uid="uid://ppqquo717e48"]
+[gd_scene load_steps=24 format=3 uid="uid://ppqquo717e48"]
 
 [ext_resource type="PackedScene" uid="uid://d08gmgt2styab" path="res://volleyball_scene.blend" id="1_jre5q"]
 [ext_resource type="Script" uid="uid://d2fkpknc8jeap" path="res://volleyball_scene.gd" id="2_5ux4d"]
@@ -11,6 +11,8 @@
 [ext_resource type="PackedScene" uid="uid://2ltcl56giqj4" path="res://character9.glb" id="9_jh4p5"]
 [ext_resource type="Script" uid="uid://qhhrwh3dha2g" path="res://eye_blink.gd" id="10_blink"]
 [ext_resource type="Script" path="res://arm_rig.gd" id="11_armrig"]
+[ext_resource type="Script" path="res://debug_camera.gd" id="12_dbgcam"]
+[ext_resource type="Script" path="res://fps_counter.gd" id="13_fps"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_ptmeg"]
 panorama = ExtResource("2_ptmeg")
@@ -243,6 +245,13 @@ mesh = SubResource("BoxMesh_v1tws")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="player_2/arm_rig/body_right"]
 shape = SubResource("ConvexPolygonShape3D_b0ply")
+
+[node name="debug_camera" type="Camera3D" parent="." node_paths=PackedStringArray("source_camera")]
+script = ExtResource("12_dbgcam")
+source_camera = NodePath("../Camera")
+
+[node name="fps_counter" type="CanvasLayer" parent="."]
+script = ExtResource("13_fps")
 
 [editable path="Path3D/PathFollow3D/bird2"]
 [editable path="CharacterScene"]
