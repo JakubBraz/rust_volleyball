@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3 uid="uid://ppqquo717e48"]
+[gd_scene load_steps=20 format=3 uid="uid://ppqquo717e48"]
 
 [ext_resource type="PackedScene" uid="uid://d08gmgt2styab" path="res://volleyball_scene.blend" id="1_jre5q"]
 [ext_resource type="Script" uid="uid://d2fkpknc8jeap" path="res://volleyball_scene.gd" id="2_5ux4d"]
@@ -8,6 +8,7 @@
 [ext_resource type="Script" uid="uid://cfwwia1q257r0" path="res://path_follow_3d.gd" id="5_cblcc"]
 [ext_resource type="PackedScene" uid="uid://cpskhhylrv5gv" path="res://character_scene.tscn" id="7_kme6u"]
 [ext_resource type="Script" uid="uid://b1gfwb4ythouj" path="res://character.gd" id="8_kme6u"]
+[ext_resource type="PackedScene" uid="uid://2ltcl56giqj4" path="res://character9.glb" id="9_jh4p5"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_ptmeg"]
 panorama = ExtResource("2_ptmeg")
@@ -50,7 +51,7 @@ point_count = 4
 [node name="volleyball_scene" node_paths=PackedStringArray("parent_character_1", "parent_character_2", "ball") instance=ExtResource("1_jre5q")]
 script = ExtResource("2_5ux4d")
 parent_character_1 = NodePath("parent_character_1")
-parent_character_2 = NodePath("parent_character_2")
+parent_character_2 = NodePath("player_2")
 ball = NodePath("ball")
 
 [node name="Plane_002" parent="." index="4"]
@@ -154,6 +155,9 @@ bones/13/rotation = Quaternion(-0.035809822, 1.6901264e-08, -2.1112985e-09, 0.99
 [node name="bird" parent="Path3D/PathFollow3D/bird2/Armature/Skeleton3D" index="0"]
 transform = Transform3D(-0.7061311, -0.7080811, 0, 0.7080811, -0.7061311, 0, 0, 0, 1, 0, 0, 0)
 
+[node name="parent_character_2" parent="." index="27"]
+visible = false
+
 [node name="CharacterScene" parent="." index="28" instance=ExtResource("7_kme6u")]
 transform = Transform3D(-0.5027484, 0, 0.8644328, 0, 1, 0, -0.8644328, 0, -0.5027484, -4.763131, 1.5, 6.9350576)
 
@@ -166,6 +170,16 @@ transform = Transform3D(0.5449171, 0, 0.8384899, 0, 1, 0, -0.8384899, 0, 0.54491
 [node name="character" parent="CharacterScene2" index="0"]
 script = ExtResource("8_kme6u")
 
+[node name="player_2" parent="." index="30" instance=ExtResource("9_jh4p5")]
+transform = Transform3D(0.86625224, 0, 0.49960694, 0, 1, 0, -0.49960694, 0, 0.86625224, 0, 0.5, 2)
+
+[node name="debug" parent="player_2/root" index="3"]
+visible = false
+
+[node name="eyes_happy" parent="player_2/root" index="5"]
+visible = false
+
 [editable path="Path3D/PathFollow3D/bird2"]
 [editable path="CharacterScene"]
 [editable path="CharacterScene2"]
+[editable path="player_2"]

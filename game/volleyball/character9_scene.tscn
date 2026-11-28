@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3 uid="uid://bx7jcvwkvpfd3"]
+
+[ext_resource type="PackedScene" uid="uid://2ltcl56giqj4" path="res://character9.glb" id="1_ne3g1"]
+
+[node name="character9" instance=ExtResource("1_ne3g1")]
+
+[node name="debug" parent="root" index="3"]
+visible = false
+
+[node name="eyes_happy" parent="root" index="5"]
+visible = false
