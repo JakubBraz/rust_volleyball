@@ -45,7 +45,7 @@ cargo build --release
 ```
 
 - Toolchain: edition 2024. The code uses let-chains (`if let … && …`), so it needs a recent stable Rust (it builds on 1.92).
-- `Cargo.lock` is gitignored. Since the crate ships a binary, it should probably be committed; ask before changing that.
+- `Cargo.lock` is committed (the crate ships a binary, so builds stay reproducible).
 - The build currently gives ~20 warnings (unused variables/imports). These aren't regressions.
 
 Godot: open `game/volleyball/project.godot` in Godot 4.5 and press F5 (main scene = `volleyball_scene.tscn`). Start the server first. Export presets: Windows and macOS, with output **outside the repo** in `../../../../rust_volleyball_exe/`.
