@@ -3,8 +3,8 @@ extends Node3D
 ## Random face change: every few seconds, swap the visibility of the normal
 ## and happy eyes. The new look stays until the next swap.
 
-@export var min_interval := 3.0   ## seconds between swaps (min)
-@export var max_interval := 20.0  ## seconds between swaps (max)
+@export var min_interval := 1.0   ## seconds between swaps (min)
+@export var max_interval := 5.0  ## seconds between swaps (max)
 
 var _eyes: Node3D
 var _eyes_happy: Node3D
