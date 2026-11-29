@@ -29,6 +29,15 @@ var OPCODE_RIGHT_RELEASED := PackedByteArray([67, 58])
 @export var parent_character_2: Node3D
 @export var ball: Node3D
 
+# Lighting overrides for the Compatibility renderer (Web export, or desktop run with
+# --rendering-method gl_compatibility). It renders the same scene brighter/washed out
+# than the Mobile renderer, so tone things down. Tune these in the Inspector.
+@export_group("Compatibility lighting")
+@export var compat_sun_energy := 0.075
+@export var compat_ambient_energy := 0.6
+@export var compat_tonemap_mode := Environment.TONE_MAPPER_FILMIC
+@export var compat_exposure := 1.0
+
 # Connection state
 var tcp_stream := StreamPeerTCP.new()
 var udp_peer := PacketPeerUDP.new()
@@ -53,7 +62,33 @@ var game_over := false
 
 
 func _ready() -> void:
+	_apply_compatibility_lighting()
 	_connect_to_server()
+
+
+func _apply_compatibility_lighting() -> void:
+	# Check the renderer rather than OS.has_feature("web"): Web always uses gl_compatibility,
+	# and this way a local desktop run with --rendering-method gl_compatibility looks the same.
+	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		return
+	print("Compatibility renderer detected, applying lighting overrides")
+
+	var sun := get_node_or_null("Sun") as Light3D
+	if sun:
+		sun.light_energy = compat_sun_energy
+	else:
+		push_warning("Sun light not found, skipping sun override")
+
+	var world_env := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if world_env and world_env.environment:
+		# Duplicate so the shared Environment resource isn't modified.
+		var env := world_env.environment.duplicate() as Environment
+		env.ambient_light_energy = compat_ambient_energy
+		env.tonemap_mode = compat_tonemap_mode
+		env.tonemap_exposure = compat_exposure
+		world_env.environment = env
+	else:
+		push_warning("WorldEnvironment not found, skipping environment override")
 
 
 func _connect_to_server() -> void:
