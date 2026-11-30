@@ -1,5 +1,4 @@
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::net::SocketAddr;
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
 use log::{debug, error};
@@ -8,11 +7,11 @@ use tokio::sync::mpsc::UnboundedSender;
 use crate::GameState;
 use crate::tcp_server::TcpMessage;
 use crate::udp_server::Key::Jump;
-use crate::udp_server::{Key, MsgIn, SenderMsg};
+use crate::udp_server::{Key, MsgIn, ReplyTo, SenderMsg};
 
 pub enum LogicMessage {
     CalculateBoard,
-    PlayerMsg(SocketAddr, MsgIn),
+    PlayerMsg(ReplyTo, MsgIn),
     SetChannel(u64, UnboundedSender<TcpMessage>),
     Disconnect(u64, Option<u64>),
 }

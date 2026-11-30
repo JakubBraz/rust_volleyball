@@ -12,11 +12,11 @@ pub fn start(socket: UdpSocket, logic_sender: Sender<LogicMessage>) {
             Ok((len, sender_addr)) => {
                 log::debug!("{} bytes received from {}, received: {:?}", len, sender_addr, &buf[..len]);
                 match parse_packet(&buf[..len]) {
-                    Ok(PacketMsg::Input(p_id, b_id, key)) => if let Err(e) = logic_sender.send(PlayerMsg(sender_addr, MsgIn::Input(p_id, b_id, key))) {
+                    Ok(PacketMsg::Input(p_id, b_id, key)) => if let Err(e) = logic_sender.send(PlayerMsg(ReplyTo::Udp(sender_addr), MsgIn::Input(p_id, b_id, key))) {
                         log::error!("Cannot send player message, {e}");
                     },
                     // todo make sure that client sends GameRequest multiple times, so this UDP packet is successfully delivered
-                    Ok(PacketMsg::GameRequest(p_id)) => match logic_sender.send(PlayerMsg(sender_addr, MsgIn::GameRequest(p_id))) {
+                    Ok(PacketMsg::GameRequest(p_id)) => match logic_sender.send(PlayerMsg(ReplyTo::Udp(sender_addr), MsgIn::GameRequest(p_id))) {
                         Ok(()) => {}
                         Err(e) => log::error!("Cannot send player message, {e}")
                     },
@@ -29,29 +29,46 @@ pub fn start(socket: UdpSocket, logic_sender: Sender<LogicMessage>) {
     }
 }
 
+/// Where outgoing packets for a player go: a UDP address (desktop client) or the
+/// outgoing channel of a WebSocket connection task (web client).
+#[derive(Clone, Debug)]
+pub enum ReplyTo {
+    Udp(SocketAddr),
+    WebSocket(tokio::sync::mpsc::UnboundedSender<Vec<u8>>),
+}
+
+impl ReplyTo {
+    fn send(&self, socket: &UdpSocket, data: &[u8]) -> Result<(), String> {
+        match self {
+            ReplyTo::Udp(addr) => socket.send_to(data, addr).map(|_| ()).map_err(|e| e.to_string()),
+            ReplyTo::WebSocket(channel) => channel.send(data.to_vec()).map_err(|e| e.to_string()),
+        }
+    }
+}
+
 pub enum SenderMsg {
-    SetAddress(u64, u64, SocketAddr),
+    SetAddress(u64, u64, ReplyTo),
     GameLogicState(u64, GameStateSerialized),
     ForgetAddress(u64),
 }
 
 pub fn start_sender(socket: UdpSocket, receiver: Receiver<SenderMsg>) {
     // todo maybe it is better to keep all the state in a single place, in server_logic thread?
-    let mut addresses: HashMap<u64, SocketAddr> = HashMap::new();
+    let mut addresses: HashMap<u64, ReplyTo> = HashMap::new();
     loop {
         match receiver.recv() {
             Ok(msg) => match msg {
                 SenderMsg::SetAddress(player_id, board_id, addr) => {
-                    addresses.insert(player_id, addr);
-                    match socket.send_to(&parse_ids_to_packet(player_id, board_id), addr) {
-                        Ok(_) => log::debug!("Set address packet sent"),
+                    match addr.send(&socket, &parse_ids_to_packet(player_id, board_id)) {
+                        Ok(()) => log::debug!("Set address packet sent"),
                         Err(e) => log::error!("Cannot send UDP set address, {e}")
                     }
+                    addresses.insert(player_id, addr);
                 },
                 SenderMsg::GameLogicState(id, state) => match addresses.get(&id) {
                     None => log::error!("Socket address not found for id {id}"),
-                    Some(addr) => match socket.send_to(&parse_to_packet(&state), addr) {
-                        Ok(_len) => {},
+                    Some(addr) => match addr.send(&socket, &parse_to_packet(&state)) {
+                        Ok(()) => {},
                         Err(e) => log::error!("Cannot send bytes, {e}")
                     }
                 }

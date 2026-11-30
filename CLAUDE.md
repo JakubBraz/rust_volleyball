@@ -18,6 +18,7 @@ rust_volleyball/              repo root
 │       ├── server_logic.rs   Logic thread: lobby/matchmaking, boards, game-state fan-out
 │       ├── udp_server.rs     UDP receive loop, UDP sender, packet parsing/serialization (+ unit test)
 │       ├── tcp_server.rs     Tokio TCP: player IDs, pings/timeouts, 100 Hz logic tick
+│       ├── ws_server.rs      Tokio WebSocket: TCP+UDP replacement for web (browser) clients
 │       └── bin/
 │           ├── starter.rs       Server entry point (TODO list at the top of the file)
 │           ├── debug_render.rs  Local game without networking, macroquad renderer
@@ -52,12 +53,13 @@ Godot: open `game/volleyball/project.godot` in Godot 4.5 and press F5 (main scen
 
 ## Architecture (server)
 
-`starter.rs` spawns 4 threads, which communicate over `std::sync::mpsc` channels:
+`starter.rs` spawns 5 threads, which communicate over `std::sync::mpsc` channels:
 
 1. **UDP receiver** (`udp_server::start`) parses 32-byte packets and forwards `LogicMessage::PlayerMsg` to the logic thread.
-2. **UDP sender** (`udp_server::start_sender`) keeps `player_id → SocketAddr` and sends board assignments and state packets.
+2. **UDP sender** (`udp_server::start_sender`) keeps `player_id → ReplyTo` and sends board assignments and state packets. `ReplyTo` is either a UDP `SocketAddr` or a WebSocket connection's outgoing channel.
 3. **TCP server** (`tcp_server`, Tokio current-thread runtime) gives each connection a random `u64` player ID and tracks pings (disconnect after 30 s without one). It also emits `LogicMessage::CalculateBoard` at **100 Hz**.
-4. **Logic** (`server_logic::start`) holds the single-slot lobby and `boards: HashMap<board_id, (p1, p2, GameState)>`. On each tick it steps every board and sends the state to both players.
+4. **WebSocket server** (`ws_server`, own Tokio runtime) does the TCP and UDP jobs over one connection for web clients.
+5. **Logic** (`server_logic::start`) holds the single-slot lobby and `boards: HashMap<board_id, (p1, p2, GameState)>`. On each tick it steps every board and sends the state to both players.
 
 `GameState::step()` runs a fixed **60 Hz** physics step (`TIME_STEP`), with as many steps as wall-clock time allows. It returns `true` if it stepped, and the state is broadcast only then.
 
@@ -72,7 +74,9 @@ Godot: open `game/volleyball/project.godot` in Godot 4.5 and press F5 (main scen
 
 The protocol is custom binary and **little-endian**. The client and server must match byte for byte, so whenever you change one side, change the other too (`udp_server.rs` ↔ `volleyball_scene.gd`, and `debug_client.rs`).
 
-Ports: **TCP 12541** and **UDP 12542**, server binds `0.0.0.0`. Client host is `TCP_HOST`/`UDP_HOST` at the top of `volleyball_scene.gd`. It's currently `127.0.0.1`, with the remote server IP commented out.
+Ports: **TCP 12541**, **UDP 12542** and **WebSocket 12543**, server binds `0.0.0.0`. Client host is `TCP_HOST`/`UDP_HOST`/`WS_URL` at the top of `volleyball_scene.gd`. It's currently `127.0.0.1`, with the remote server IP commented out.
+
+**WebSocket transport** (web clients; browsers have no raw TCP/UDP): every packet below is sent unchanged as one binary WebSocket message, in both directions, over a single connection. The client uses it automatically in the Web export (`OS.has_feature("web")`), or on desktop with `godot --path game/volleyball -- --websocket`. A page served over HTTPS can only use `wss://`, which the server doesn't do itself (put a TLS reverse proxy in front).
 
 **Client → server** (32 bytes, over TCP or UDP): `magic ":):P:D" [58,41,58,80,58,68]` (6) + opcode (2) + player_id u64 (8) + board_id u64 (8) + padding (8)
 

@@ -1,5 +1,6 @@
 pub mod udp_server;
 pub mod tcp_server;
+pub mod ws_server;
 pub mod server_logic;
 
 use std::collections::HashMap;

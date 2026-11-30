@@ -8,6 +8,10 @@ const TCP_PORT := 12541
 const UDP_HOST := "127.0.0.1"
 #const UDP_HOST := "20.157.206.105"
 const UDP_PORT := 12542
+# WebSocket transport, used instead of TCP+UDP in the Web export (browsers have no raw sockets).
+# A page served over HTTPS may only connect to wss:// (TLS), e.g. via a reverse proxy.
+const WS_URL := "ws://127.0.0.1:12543"
+#const WS_URL := "ws://20.157.206.105:12543"
 
 # Protocol magic bytes
 var MAGIC_HEADER := PackedByteArray([58, 41, 58, 80, 58, 68])  # ":):P:D"
@@ -41,6 +45,9 @@ var OPCODE_RIGHT_RELEASED := PackedByteArray([67, 58])
 # Connection state
 var tcp_stream := StreamPeerTCP.new()
 var udp_peer := PacketPeerUDP.new()
+var ws_peer := WebSocketPeer.new()
+# True in the Web export. On desktop, force it with: godot --path . -- --websocket
+var use_websocket := false
 
 var player_id: int = 0
 var board_id: int = 0
@@ -63,6 +70,7 @@ var game_over := false
 
 func _ready() -> void:
 	_apply_compatibility_lighting()
+	use_websocket = OS.has_feature("web") or "--websocket" in OS.get_cmdline_user_args()
 	_connect_to_server()
 
 
@@ -92,6 +100,15 @@ func _apply_compatibility_lighting() -> void:
 
 
 func _connect_to_server() -> void:
+	if use_websocket:
+		# One WebSocket replaces both the TCP connection and the UDP socket.
+		var ws_error := ws_peer.connect_to_url(WS_URL)
+		if ws_error != OK:
+			push_error("Failed to initiate WebSocket connection: %s" % error_string(ws_error))
+		else:
+			print("Connecting via WebSocket to ", WS_URL)
+		return
+
 	# Connect TCP first to get player ID
 	var tcp_error := tcp_stream.connect_to_host(TCP_HOST, TCP_PORT)
 	if tcp_error != OK:
@@ -109,8 +126,11 @@ func _connect_to_server() -> void:
 
 
 func _process(delta: float) -> void:
-	_poll_tcp()
-	_poll_udp()
+	if use_websocket:
+		_poll_ws()
+	else:
+		_poll_tcp()
+		_poll_udp()
 	
 	if is_server_connected:
 		_handle_ping(delta)
@@ -153,6 +173,46 @@ func _poll_udp() -> void:
 		_handle_udp_data(packet)
 
 
+func _poll_ws() -> void:
+	ws_peer.poll()
+	match ws_peer.get_ready_state():
+		WebSocketPeer.STATE_OPEN:
+			if not is_server_connected:
+				is_server_connected = true
+				print("WebSocket connected, requesting player ID...")
+				_send_player_id_request()
+
+			# Each WebSocket message is exactly one protocol packet. The 8-byte one is the
+			# TCP-style player ID response, everything else is what UDP would carry.
+			while ws_peer.get_available_packet_count() > 0:
+				var packet := ws_peer.get_packet()
+				if packet.size() == 8:
+					_handle_tcp_data(packet)
+				else:
+					_handle_udp_data(packet)
+
+		WebSocketPeer.STATE_CLOSED:
+			if is_server_connected:
+				is_server_connected = false
+				game_started = false
+				push_error("WebSocket connection lost, code %d, reason: %s"
+					% [ws_peer.get_close_code(), ws_peer.get_close_reason()])
+
+
+# Sends over the connection-oriented channel (TCP, or the WebSocket).
+func _send_reliable(packet: PackedByteArray) -> Error:
+	if use_websocket:
+		return ws_peer.send(packet, WebSocketPeer.WRITE_MODE_BINARY)
+	return tcp_stream.put_data(packet)
+
+
+# Sends over the fast channel (UDP, or the WebSocket).
+func _send_fast(packet: PackedByteArray) -> Error:
+	if use_websocket:
+		return ws_peer.send(packet, WebSocketPeer.WRITE_MODE_BINARY)
+	return udp_peer.put_packet(packet)
+
+
 func _send_player_id_request() -> void:
 	# Build 32-byte packet: magic (6) + opcode (2) + padding (24)
 	var packet := PackedByteArray()
@@ -160,7 +220,7 @@ func _send_player_id_request() -> void:
 	packet.append_array(OPCODE_PLAYER_ID_REQUEST)
 	packet.resize(32)  # Pad to 32 bytes
 	
-	var error := tcp_stream.put_data(packet)
+	var error := _send_reliable(packet)
 	if error != OK:
 		push_error("Failed to send player ID request: %s" % error_string(error))
 
@@ -230,7 +290,7 @@ func _update_node_positions() -> void:
 
 func _send_game_request() -> void:
 	var packet := _build_udp_packet(OPCODE_GAME_REQUEST)
-	udp_peer.put_packet(packet)
+	_send_fast(packet)
 	print("Game request sent")
 
 
@@ -248,7 +308,7 @@ func _send_ping() -> void:
 	packet.append_array(OPCODE_PING)
 	packet.resize(32)  # Pad to 32 bytes
 	
-	var error := tcp_stream.put_data(packet)
+	var error := _send_reliable(packet)
 	if error != OK:
 		push_error("Failed to send ping: %s" % error_string(error))
 	else:
@@ -275,7 +335,7 @@ func _handle_input() -> void:
 
 func _send_udp_input(opcode: PackedByteArray) -> void:
 	var packet := _build_udp_packet(opcode)
-	udp_peer.put_packet(packet)
+	_send_fast(packet)
 
 
 func _build_udp_packet(opcode: PackedByteArray) -> PackedByteArray:
@@ -313,6 +373,7 @@ func _bytes_to_float(bytes: PackedByteArray) -> float:
 func disconnect_from_server() -> void:
 	tcp_stream.disconnect_from_host()
 	udp_peer.close()
+	ws_peer.close()
 	is_server_connected = false
 	game_started = false
 	player_id = 0

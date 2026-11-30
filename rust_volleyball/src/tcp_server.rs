@@ -29,6 +29,7 @@ pub fn start(sender: Sender<LogicMessage>) {
 async fn run(sender: Sender<LogicMessage>) {
     let listener = tokio::net::TcpListener::bind("0.0.0.0:12541").await.expect("Cannot bind");
     // todo is unwrap safe on Arc<Mutex<u64>> in this case?
+    // it is probably bugged
     let counter: Arc<Mutex<u64>> = Arc::new(Mutex::new(0));
 
     // let mut game_logic_timer = tokio::time::interval(Duration::from_secs_f32(1.0 / 60.0));
