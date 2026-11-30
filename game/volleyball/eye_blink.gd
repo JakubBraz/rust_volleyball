@@ -13,10 +13,14 @@ var _eyes_happy: Node3D
 func _ready() -> void:
 	# The eye meshes live under "root" in the imported .glb, so search recursively.
 	_eyes = find_child("eyes", true, false) as Node3D
-	_eyes_happy = find_child("eyes_happy", true, false) as Node3D
+	_eyes_happy = find_child("debug_eyes", true, false) as Node3D
 	if _eyes == null or _eyes_happy == null:
-		push_warning("eye_blink.gd: 'eyes' or 'eyes_happy' not found under %s" % name)
+		push_warning("eye_blink.gd: 'eyes' or 'debug_eyes' not found under %s" % name)
 		return
+	# Set the start state here, not in the scene: the .glb exports both eye meshes visible,
+	# and a scene override on the node is lost whenever the node is renamed in Blender.
+	_eyes.visible = true
+	_eyes_happy.visible = false
 	_swap_loop()
 
 

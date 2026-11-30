@@ -70,6 +70,7 @@ var game_over := false
 
 func _ready() -> void:
 	_apply_compatibility_lighting()
+	add_child(preload("res://fan_spawner.gd").new())
 	use_websocket = OS.has_feature("web") or "--websocket" in OS.get_cmdline_user_args()
 	_connect_to_server()
 
