@@ -2,16 +2,16 @@
 extends Node
 
 # Server configuration
-const TCP_HOST := "127.0.0.1"
-#const TCP_HOST := "20.157.206.105"
+#const TCP_HOST := "127.0.0.1"
+const TCP_HOST := "20.157.206.105"
 const TCP_PORT := 12541
-const UDP_HOST := "127.0.0.1"
-#const UDP_HOST := "20.157.206.105"
+#const UDP_HOST := "127.0.0.1"
+const UDP_HOST := "20.157.206.105"
 const UDP_PORT := 12542
 # WebSocket transport, used instead of TCP+UDP in the Web export (browsers have no raw sockets).
 # A page served over HTTPS may only connect to wss:// (TLS), e.g. via a reverse proxy.
-const WS_URL := "ws://127.0.0.1:12543"
-#const WS_URL := "ws://20.157.206.105:12543"
+#const WS_URL := "ws://127.0.0.1:12543"
+const WS_URL := "ws://20.157.206.105:12543"
 
 # Protocol magic bytes
 var MAGIC_HEADER := PackedByteArray([58, 41, 58, 80, 58, 68])  # ":):P:D"
