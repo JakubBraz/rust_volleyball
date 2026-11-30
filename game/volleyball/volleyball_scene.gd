@@ -103,6 +103,12 @@ func _apply_compatibility_lighting() -> void:
 func _connect_to_server() -> void:
 	if use_websocket:
 		# One WebSocket replaces both the TCP connection and the UDP socket.
+		# The browser keeps receiving packets while the game loop is paused (background tab,
+		# loading hiccup), and the default 64 KB inbound buffer only holds ~1000 state packets
+		# (~17 s), then floods the console with "Buffer payload full!". 1 MB holds ~4.5 min.
+		# Dropped old state packets would be harmless, the newest one wins anyway.
+		ws_peer.inbound_buffer_size = 1 << 20
+		ws_peer.max_queued_packets = 16384
 		var ws_error := ws_peer.connect_to_url(WS_URL)
 		if ws_error != OK:
 			push_error("Failed to initiate WebSocket connection: %s" % error_string(ws_error))

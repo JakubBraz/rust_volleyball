@@ -43,6 +43,12 @@ async fn run(sender: Sender<LogicMessage>) {
 }
 
 async fn handle_connection(stream: TcpStream, addr: SocketAddr, logic_sender: Sender<LogicMessage>) {
+    // Disable Nagle's algorithm. Otherwise the OS holds back each small (64-byte) state packet until
+    // the previous one is ACKed, and with the client's delayed ACKs (up to 200 ms on Windows) the
+    // state arrives in stuttering bursts. Invisible on localhost, very visible over the internet.
+    if let Err(e) = stream.set_nodelay(true) {
+        log::warn!("Cannot set TCP_NODELAY on WebSocket connection, {addr}: {e}");
+    }
     let ws = match tokio_tungstenite::accept_async(stream).await {
         Ok(ws) => ws,
         Err(e) => {
