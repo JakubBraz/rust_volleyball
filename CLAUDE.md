@@ -68,7 +68,7 @@ Godot: open `game/volleyball/project.godot` in Godot 4.5 and press F5 (main scen
 - 2D world: court from x=0 to x=8, net at x=4 (height 2), ground at y=0. Player 1 starts at x=6, player 2 at x=2.
 - Players are balls (r=0.5) and the ball has r=0.25. An invisible middle wall in collision `GROUP_2` blocks players but not the ball (`GROUP_1`).
 - The ball has no gravity until a player touches it or `GRAVITY_AFTER` (180 frames) passes.
-- `ball_touch` (bool: `true` = player 1 touched last) decides who scores on a ground hit. The first player to `POINT_LIMIT` = 10 wins. The point resets after `POINT_RESET` = 180 frames.
+- Any ground contact ends the point: the player on whose side the ball lands loses it (no bounce allowed, regardless of who touched last; `ball_touch` is tracked but no longer used for scoring). The first player to `POINT_LIMIT` = 10 wins. The point resets after `POINT_RESET` = 180 frames.
 - Movement: left/right inputs are held flags (`player_input`) turned into forces in `control_player`, capped at `MAX_SPEED`. Jump is an impulse, only applied when touching the ground.
 
 ## Network protocol

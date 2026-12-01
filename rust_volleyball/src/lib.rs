@@ -272,34 +272,21 @@ impl GameState {
                             self.rigid_body_set[self.ball_handle].set_gravity_scale(1.0,true);
                         }
                         else if [handle1, handle2].contains(&self.ground_handle) && !self.points_added {
-                            let add_point =
-                                if self.ball().0 < self.net().0 {
-                                    if self.ball_touch == false {
-                                        self.points1 += 1;
-                                        self.ball_for_1 = true;
-                                        true
-                                    }
-                                    else {
-                                        self.ball_touch = false;
-                                        false
-                                    }
-                                } else {
-                                    if self.ball_touch == true {
-                                        self.points2 += 1;
-                                        self.ball_for_1 = false;
-                                        true
-                                    }
-                                    else {
-                                        self.ball_touch = true;
-                                        false
-                                    }
-                                };
-                            if add_point {
-                                self.points_added = true;
-                                self.game_over = self.points1 >= POINT_LIMIT || self.points2 >= POINT_LIMIT;
-                                if !self.game_over {
-                                    self.reset_frame = self.frame_counter + POINT_RESET;
-                                }
+                            // Every ground contact ends the point: whoever's side the ball lands on
+                            // loses it, no matter who touched the ball last.
+                            if self.ball().0 < self.net().0 {
+                                // Player 2's side (x < net)
+                                self.points1 += 1;
+                                self.ball_for_1 = true;
+                            } else {
+                                // Player 1's side
+                                self.points2 += 1;
+                                self.ball_for_1 = false;
+                            }
+                            self.points_added = true;
+                            self.game_over = self.points1 >= POINT_LIMIT || self.points2 >= POINT_LIMIT;
+                            if !self.game_over {
+                                self.reset_frame = self.frame_counter + POINT_RESET;
                             }
                         }
                     }
