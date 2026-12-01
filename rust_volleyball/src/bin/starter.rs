@@ -12,6 +12,9 @@ todo
 - add statistics, how many players connected, how many active games (just print HashMap len) (it is handled a bit by counter in tcp_server, but it is bugged
   and doesnt include webSocket clients
 - if player reconnects too fast (within the current 5 sec ping time), client crashed, message is shorter than 40 bytes
+- player skins must be decided by the server (single source of truth): send each player's skin id to both clients
+  (protocol change, e.g. in the board assignment or game state packet). Later tie it to skins the player owns
+  (planned microtransactions). For now the Godot client hardcodes them (player_spawner.gd: character8 / character9)
  */
 
 fn main() {

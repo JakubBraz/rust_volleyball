@@ -1,14 +1,10 @@
-[gd_scene load_steps=23 format=3 uid="uid://ppqquo717e48"]
+[gd_scene load_steps=13 format=3 uid="uid://ppqquo717e48"]
 
 [ext_resource type="PackedScene" uid="uid://d08gmgt2styab" path="res://volleyball_scene.blend" id="1_jre5q"]
 [ext_resource type="Script" uid="uid://d2fkpknc8jeap" path="res://volleyball_scene.gd" id="2_5ux4d"]
 [ext_resource type="Texture2D" uid="uid://cuhmdek7jxtnq" path="res://kloofendal_overcast_1k.exr" id="2_ptmeg"]
-[ext_resource type="Script" uid="uid://dhi2qtv4np6lx" path="res://joint_root_1.gd" id="4_v1tws"]
 [ext_resource type="PackedScene" uid="uid://cqm2tfw80j3bg" path="res://bird_scene.tscn" id="5_b0ply"]
 [ext_resource type="Script" uid="uid://cfwwia1q257r0" path="res://path_follow_3d.gd" id="5_cblcc"]
-[ext_resource type="PackedScene" uid="uid://2ltcl56giqj4" path="res://character9.glb" id="9_jh4p5"]
-[ext_resource type="Script" uid="uid://qhhrwh3dha2g" path="res://eye_blink.gd" id="10_blink"]
-[ext_resource type="Script" uid="uid://cma8dvce8nohd" path="res://arm_rig.gd" id="11_armrig"]
 [ext_resource type="Script" uid="uid://cg8peqtutxcx4" path="res://debug_camera.gd" id="12_dbgcam"]
 [ext_resource type="Script" uid="uid://chg82ykavpk7r" path="res://fps_counter.gd" id="13_fps"]
 [ext_resource type="Script" uid="uid://dntn12gm0c7rg" path="res://clouds.gd" id="14_clouds"]
@@ -25,24 +21,6 @@ background_color = Color(0.14317587, 0.62627125, 0.9999998, 1)
 sky = SubResource("Sky_5ux4d")
 ambient_light_source = 3
 
-[sub_resource type="BoxMesh" id="BoxMesh_5ux4d"]
-size = Vector3(0.75, 0.75, 0.75)
-
-[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_v1tws"]
-points = PackedVector3Array(0.375, 0.375, 0.375, 0.375, 0.375, -0.375, -0.375, 0.375, 0.375, 0.375, -0.375, 0.375, 0.375, -0.375, -0.375, -0.375, 0.375, -0.375, -0.375, -0.375, 0.375, -0.375, -0.375, -0.375)
-
-[sub_resource type="BoxMesh" id="BoxMesh_v1tws"]
-size = Vector3(0.2, 0.2, 0.2)
-
-[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_b0ply"]
-points = PackedVector3Array(0.1, 0.1, 0.1, 0.1, 0.1, -0.1, -0.1, 0.1, 0.1, 0.1, -0.1, 0.1, 0.1, -0.1, -0.1, -0.1, 0.1, -0.1, -0.1, -0.1, 0.1, -0.1, -0.1, -0.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_b0ply"]
-size = Vector3(0.2, 0.2, 0.2)
-
-[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_cblcc"]
-points = PackedVector3Array(0.1, 0.1, 0.1, 0.1, 0.1, -0.1, -0.1, 0.1, 0.1, 0.1, -0.1, 0.1, 0.1, -0.1, -0.1, -0.1, 0.1, -0.1, -0.1, -0.1, 0.1, -0.1, -0.1, -0.1)
-
 [sub_resource type="Curve3D" id="Curve3D_cblcc"]
 closed = true
 _data = {
@@ -51,10 +29,8 @@ _data = {
 }
 point_count = 4
 
-[node name="volleyball_scene" node_paths=PackedStringArray("parent_character_1", "parent_character_2", "ball") instance=ExtResource("1_jre5q")]
+[node name="volleyball_scene" node_paths=PackedStringArray("ball") instance=ExtResource("1_jre5q")]
 script = ExtResource("2_5ux4d")
-parent_character_1 = NodePath("parent_character_1")
-parent_character_2 = NodePath("player_2")
 ball = NodePath("ball")
 
 [node name="Plane_002" parent="." index="4"]
@@ -64,75 +40,10 @@ visible = false
 light_energy = 1.0
 shadow_enabled = true
 
-[node name="debug_1" parent="parent_character_1" index="3"]
-visible = false
-
-[node name="WorldEnvironment" type="WorldEnvironment" parent="." index="20"]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." index="19"]
 environment = SubResource("Environment_v1tws")
 
-[node name="joint_root_1" type="StaticBody3D" parent="." index="21" node_paths=PackedStringArray("player_wrapper")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 6)
-visible = false
-script = ExtResource("4_v1tws")
-player_wrapper = NodePath("../parent_character_1")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="joint_root_1" index="0"]
-mesh = SubResource("BoxMesh_5ux4d")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="joint_root_1" index="1"]
-shape = SubResource("ConvexPolygonShape3D_v1tws")
-
-[node name="joint_1_1" type="Generic6DOFJoint3D" parent="." index="22"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 6)
-node_a = NodePath("../joint_root_1")
-node_b = NodePath("../joint_node_1_1")
-angular_limit_x/enabled = false
-angular_limit_y/enabled = false
-angular_limit_z/enabled = false
-angular_spring_x/enabled = true
-angular_spring_x/stiffness = 20.0
-angular_spring_y/enabled = true
-angular_spring_y/stiffness = 20.0
-angular_spring_z/enabled = true
-angular_spring_z/stiffness = 20.0
-
-[node name="joint_node_1_1" type="RigidBody3D" parent="." index="23"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 0.5, 6)
-visible = false
-mass = 0.2
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="joint_node_1_1" index="0"]
-mesh = SubResource("BoxMesh_v1tws")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="joint_node_1_1" index="1"]
-shape = SubResource("ConvexPolygonShape3D_b0ply")
-
-[node name="joint_2_1" type="Generic6DOFJoint3D" parent="." index="24"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 6)
-node_a = NodePath("../joint_root_1")
-node_b = NodePath("../joint_node_2_1")
-angular_limit_x/enabled = false
-angular_limit_y/enabled = false
-angular_limit_z/enabled = false
-angular_spring_x/enabled = true
-angular_spring_x/stiffness = 20.0
-angular_spring_y/enabled = true
-angular_spring_y/stiffness = 20.0
-angular_spring_z/enabled = true
-angular_spring_z/stiffness = 20.0
-
-[node name="joint_node_2_1" type="RigidBody3D" parent="." index="25"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0.5, 6)
-visible = false
-mass = 0.2
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="joint_node_2_1" index="0"]
-mesh = SubResource("BoxMesh_b0ply")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="joint_node_2_1" index="1"]
-shape = SubResource("ConvexPolygonShape3D_cblcc")
-
-[node name="Path3D" type="Path3D" parent="." index="26"]
+[node name="Path3D" type="Path3D" parent="." index="20"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.012342453, 0)
 curve = SubResource("Curve3D_cblcc")
 
@@ -158,131 +69,60 @@ bones/13/rotation = Quaternion(-0.035809822, 1.6901264e-08, -2.1112985e-09, 0.99
 [node name="bird" parent="Path3D/PathFollow3D/bird2/Armature/Skeleton3D" index="0"]
 transform = Transform3D(-0.7061311, -0.7080811, 0, 0.7080811, -0.7061311, 0, 0, 0, 1, 0, 0, 0)
 
-[node name="parent_character_2" parent="." index="27"]
-visible = false
-
-[node name="player_2" parent="." index="28" instance=ExtResource("9_jh4p5")]
-transform = Transform3D(0.86625224, 0, 0.49960694, 0, 1, 0, -0.49960694, 0, 0.86625224, 0, 0.5, 2)
-script = ExtResource("10_blink")
-
-[node name="debug" parent="player_2/root" index="3"]
-visible = false
-
-[node name="arm_rig" type="Node3D" parent="player_2" index="1" node_paths=PackedStringArray("arm_left", "arm_right")]
-visible = false
-script = ExtResource("11_armrig")
-arm_left = NodePath("../root/arm_left")
-arm_right = NodePath("../root/arm_right")
-
-[node name="joint_root" type="StaticBody3D" parent="player_2/arm_rig" index="0"]
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="player_2/arm_rig/joint_root" index="0"]
-mesh = SubResource("BoxMesh_5ux4d")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="player_2/arm_rig/joint_root" index="1"]
-shape = SubResource("ConvexPolygonShape3D_v1tws")
-
-[node name="joint_left" type="Generic6DOFJoint3D" parent="player_2/arm_rig" index="1"]
-node_a = NodePath("../joint_root")
-node_b = NodePath("../body_left")
-angular_limit_x/enabled = false
-angular_limit_y/enabled = false
-angular_limit_z/enabled = false
-angular_spring_x/enabled = true
-angular_spring_x/stiffness = 20.0
-angular_spring_y/enabled = true
-angular_spring_y/stiffness = 20.0
-angular_spring_z/enabled = true
-angular_spring_z/stiffness = 20.0
-
-[node name="body_left" type="RigidBody3D" parent="player_2/arm_rig" index="2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.59568375, -0.08082775, -0.014333845)
-mass = 0.2
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="player_2/arm_rig/body_left" index="0"]
-mesh = SubResource("BoxMesh_v1tws")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="player_2/arm_rig/body_left" index="1"]
-shape = SubResource("ConvexPolygonShape3D_b0ply")
-
-[node name="joint_right" type="Generic6DOFJoint3D" parent="player_2/arm_rig" index="3"]
-node_a = NodePath("../joint_root")
-node_b = NodePath("../body_right")
-angular_limit_x/enabled = false
-angular_limit_y/enabled = false
-angular_limit_z/enabled = false
-angular_spring_x/enabled = true
-angular_spring_x/stiffness = 20.0
-angular_spring_y/enabled = true
-angular_spring_y/stiffness = 20.0
-angular_spring_z/enabled = true
-angular_spring_z/stiffness = 20.0
-
-[node name="body_right" type="RigidBody3D" parent="player_2/arm_rig" index="4"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5934778, -0.08082775, -0.014333845)
-mass = 0.2
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="player_2/arm_rig/body_right" index="0"]
-mesh = SubResource("BoxMesh_v1tws")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="player_2/arm_rig/body_right" index="1"]
-shape = SubResource("ConvexPolygonShape3D_b0ply")
-
-[node name="debug_camera" type="Camera3D" parent="." index="29" node_paths=PackedStringArray("source_camera")]
+[node name="debug_camera" type="Camera3D" parent="." index="21" node_paths=PackedStringArray("source_camera")]
 script = ExtResource("12_dbgcam")
 source_camera = NodePath("../Camera")
 
-[node name="fps_counter" type="CanvasLayer" parent="." index="30"]
+[node name="fps_counter" type="CanvasLayer" parent="." index="22"]
 script = ExtResource("13_fps")
 
-[node name="clouds" type="Node3D" parent="." index="31" node_paths=PackedStringArray("templates")]
+[node name="clouds" type="Node3D" parent="." index="23" node_paths=PackedStringArray("templates")]
 script = ExtResource("14_clouds")
 templates = [NodePath("../Icosphere_001"), NodePath("../Icosphere_002"), NodePath("../Icosphere_003"), NodePath("../Icosphere_004")]
 
-[node name="fan_spawn1" type="Marker3D" parent="." index="32"]
+[node name="fan_spawn1" type="Marker3D" parent="." index="24"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.8699064, 0.99971616, 6.810654)
 
-[node name="fan_spawn2" type="Marker3D" parent="." index="33"]
+[node name="fan_spawn2" type="Marker3D" parent="." index="25"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.779859, 0.99971616, 5.132994)
 
-[node name="fan_spawn3" type="Marker3D" parent="." index="34"]
+[node name="fan_spawn3" type="Marker3D" parent="." index="26"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.8699064, 0.99971616, 3.7123303)
 
-[node name="fan_spawn4" type="Marker3D" parent="." index="35"]
+[node name="fan_spawn4" type="Marker3D" parent="." index="27"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.13525, 0.99971616, 2.134354)
 
-[node name="fan_spawn5" type="Marker3D" parent="." index="36"]
+[node name="fan_spawn5" type="Marker3D" parent="." index="28"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.8699064, 0.99971616, 0.56221986)
 
-[node name="fan_spawn6" type="Marker3D" parent="." index="37"]
+[node name="fan_spawn6" type="Marker3D" parent="." index="29"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.439563, 2.0118878, 0.56221986)
 
-[node name="fan_spawn7" type="Marker3D" parent="." index="38"]
+[node name="fan_spawn7" type="Marker3D" parent="." index="30"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.439563, 2.0118878, 1.8464544)
 
-[node name="fan_spawn8" type="Marker3D" parent="." index="39"]
+[node name="fan_spawn8" type="Marker3D" parent="." index="31"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.3084517, 2.0118878, 3.1973302)
 
-[node name="fan_spawn9" type="Marker3D" parent="." index="40"]
+[node name="fan_spawn9" type="Marker3D" parent="." index="32"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.439563, 2.0118878, 4.5087433)
 
-[node name="fan_spawn10" type="Marker3D" parent="." index="41"]
+[node name="fan_spawn10" type="Marker3D" parent="." index="33"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5907073, 2.0118878, 5.9276795)
 
-[node name="fan_spawn11" type="Marker3D" parent="." index="42"]
+[node name="fan_spawn11" type="Marker3D" parent="." index="34"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.439563, 2.0118878, 7.4047546)
 
-[node name="fan_spawn12" type="Marker3D" parent="." index="43"]
+[node name="fan_spawn12" type="Marker3D" parent="." index="35"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.127323, 3.0086498, 7.4047546)
 
-[node name="fan_spawn13" type="Marker3D" parent="." index="44"]
+[node name="fan_spawn13" type="Marker3D" parent="." index="36"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.9365215, 3.0086498, 5.2379837)
 
-[node name="fan_spawn14" type="Marker3D" parent="." index="45"]
+[node name="fan_spawn14" type="Marker3D" parent="." index="37"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.151669, 3.0086498, 2.63137)
 
-[node name="fan_spawn15" type="Marker3D" parent="." index="46"]
+[node name="fan_spawn15" type="Marker3D" parent="." index="38"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.976431, 3.0086498, 1.0595446)
 
 [editable path="Path3D/PathFollow3D/bird2"]
-[editable path="player_2"]

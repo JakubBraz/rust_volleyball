@@ -1,7 +1,7 @@
 extends Node3D
 ## Procedural animation for one spectator. The fan model (.glb instance) is a child of this node.
 ##
-## - Blink: every few seconds (random), the "eyes*" parts are squashed vertically and opened again.
+## - Blink: blink.gd, added as a child.
 ## - Jump: every few seconds (random), the fan jumps (hand-made gravity, no physics engine) and
 ##   swings "arm_left" / "arm_right" up and back down around the character's center while in the air.
 ##
@@ -10,11 +10,8 @@ extends Node3D
 ##
 ## All parts are looked up by name under the model's "root" node.
 
-@export_group("Blink")
-@export var blink_interval_min := 2.0  ## seconds between blinks (min)
-@export var blink_interval_max := 6.0  ## seconds between blinks (max)
-@export var blink_duration := 0.15     ## close + open, seconds
-@export var blink_squash := 0.1        ## vertical eye scale when fully closed
+const Characters = preload("res://characters.gd")
+const BLINK_SCRIPT := preload("res://blink.gd")
 
 @export_group("Jump")
 @export var jump_interval_min := 2.0   ## seconds between jumps (min)
@@ -29,17 +26,12 @@ extends Node3D
 @export var wave_jump_height := 0.6
 @export var wave_arm_swing_degrees := 150.0
 
-var _eyes: Array[Node3D] = []
-var _eye_rest_bases: Array[Basis] = []
 var _arm_left: Node3D
 var _arm_right: Node3D
 var _arm_left_rest: Transform3D
 var _arm_right_rest: Transform3D
 
 var _base_y := 0.0
-
-var _blink_wait := 0.0
-var _blink_time := -1.0  # < 0 = not blinking
 
 var _jump_wait := 0.0
 var _jumping := false
@@ -54,58 +46,22 @@ var _wave_delay := -1.0  # seconds until the wave jump; < 0 = no wave pending
 func _ready() -> void:
 	_base_y = position.y
 
-	for eye in find_children("eyes*", "Node3D", true, false):
-		_eyes.append(eye)
-		_eye_rest_bases.append(eye.basis)
+	add_child(BLINK_SCRIPT.new())
 
 	# Not every model uses the same arm names (character10 has "arm_r").
-	_arm_left = _find_part(["arm_left", "arm_l"])
-	_arm_right = _find_part(["arm_right", "arm_r"])
+	_arm_left = Characters.find_part(self, Characters.ARM_LEFT_NAMES)
+	_arm_right = Characters.find_part(self, Characters.ARM_RIGHT_NAMES)
 	if _arm_left:
 		_arm_left_rest = _arm_left.transform
 	if _arm_right:
 		_arm_right_rest = _arm_right.transform
 
 	# Random start so the crowd isn't in sync.
-	_blink_wait = randf_range(0.0, blink_interval_max)
 	_jump_wait = randf_range(0.0, jump_interval_max)
 
 
-func _find_part(names: Array[String]) -> Node3D:
-	for part_name in names:
-		var part := find_child(part_name, true, false) as Node3D
-		if part:
-			return part
-	push_warning("fan.gd: none of %s found in %s" % [names, get_child(0).scene_file_path])
-	return null
-
-
 func _process(delta: float) -> void:
-	_update_blink(delta)
 	_update_jump(delta)
-
-
-func _update_blink(delta: float) -> void:
-	if _blink_time < 0.0:
-		_blink_wait -= delta
-		if _blink_wait > 0.0:
-			return
-		_blink_time = 0.0
-
-	_blink_time += delta
-	var progress := _blink_time / blink_duration
-	if progress >= 1.0:
-		progress = 1.0
-		_blink_time = -1.0
-		_blink_wait = randf_range(blink_interval_min, blink_interval_max)
-
-	# 1 -> blink_squash -> 1 over the blink.
-	var squash := lerpf(1.0, blink_squash, sin(PI * progress))
-	# Scale along the character's vertical axis (the parent's Y), not the eye's own Y:
-	# the eye meshes are rotated differently in each model.
-	var squash_basis := Basis.from_scale(Vector3(1.0, squash, 1.0))
-	for i in _eyes.size():
-		_eyes[i].basis = squash_basis * _eye_rest_bases[i]
 
 
 ## Do a wave jump after `delay` seconds (called by fan_spawner.gd).

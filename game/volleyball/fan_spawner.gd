@@ -3,13 +3,8 @@ extends Node
 ## that is a sibling of this node. Purely decorative, client-side only.
 ## After a point (on_point_scored), the crowd may do a Mexican wave along the stands.
 
-const FAN_MODELS: Array[PackedScene] = [
-	preload("res://character5.glb"),
-	preload("res://character7.glb"),
-	preload("res://character8.glb"),
-	preload("res://character9.glb"),
-	preload("res://character10.glb"),
-]
+## Models come from the shared pool in characters.gd (same as the players).
+const Characters = preload("res://characters.gd")
 const FAN_SCRIPT := preload("res://fan.gd")
 
 ## Markers sit at the fan's feet; the models' origin is in their middle (models are 1 unit tall).
@@ -44,8 +39,7 @@ func _spawn_fans() -> void:
 		if node is Marker3D and node.name.begins_with(spawn_prefix):
 			if randf() < empty_seat_chance:
 				continue
-			var model: Node3D = FAN_MODELS.pick_random().instantiate()
-			_hide_debug_parts(model)
+			var model := Characters.instantiate_random()
 			# The fan node animates the model (blink, jump, arms); the model is its child.
 			var fan: Node3D = FAN_SCRIPT.new()
 			fan.add_child(model)
@@ -75,10 +69,3 @@ func on_point_scored() -> void:
 		var z := fan.global_position.z
 		var distance := (z - min_z) if from_low_z else (max_z - z)
 		fan.start_wave_jump(distance / wave_speed + randf_range(0.0, wave_jitter))
-
-
-func _hide_debug_parts(fan: Node) -> void:
-	# Fan models have helper parts (e.g. a "debug" capsule) whose names start with "debug".
-	# find_children searches recursively; "debug*" is a wildcard pattern.
-	for debug_part in fan.find_children("debug*", "Node3D", true, false):
-		debug_part.visible = false

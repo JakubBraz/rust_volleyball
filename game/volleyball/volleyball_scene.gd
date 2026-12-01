@@ -31,8 +31,9 @@ var OPCODE_RIGHT_PRESSED := PackedByteArray([37, 31])
 var OPCODE_RIGHT_RELEASED := PackedByteArray([67, 58])
 
 # Node references - assign these in the editor or via code
-@export var parent_character_1: Node3D
-@export var parent_character_2: Node3D
+# Player nodes, created in _ready by player_spawner.gd (random characters), moved from the server state.
+var parent_character_1: Node3D
+var parent_character_2: Node3D
 @export var ball: Node3D
 
 # Lighting overrides for the Compatibility renderer (Web export, or desktop run with
@@ -90,6 +91,12 @@ func _ready() -> void:
 	add_child(preload("res://touch_controls.gd").new())
 	fan_spawner = preload("res://fan_spawner.gd").new()
 	add_child(fan_spawner)
+	# The two players, each a random character (spawn positions are in player_spawner.gd).
+	var player_spawner: Node = preload("res://player_spawner.gd").new()
+	add_child(player_spawner)
+	var players: Array[Node3D] = player_spawner.create_players(self, get_node_or_null("Camera"))
+	parent_character_1 = players[0]
+	parent_character_2 = players[1]
 	add_child(preload("res://wind.gd").new())
 	use_websocket = OS.has_feature("web") or "--websocket" in OS.get_cmdline_user_args()
 	_connect_to_server()
