@@ -9,9 +9,11 @@ const TCP_PORT := 12541
 const UDP_HOST := "20.157.206.105"
 const UDP_PORT := 12542
 # WebSocket transport, used instead of TCP+UDP in the Web export (browsers have no raw sockets).
-# A page served over HTTPS may only connect to wss:// (TLS), e.g. via a reverse proxy.
+# A page served over HTTPS (GitHub Pages) may only connect to wss:// (TLS). On the Azure VM,
+# Caddy terminates TLS on port 443 (Let's Encrypt cert, auto-renewed) and forwards to ws://127.0.0.1:12543.
 #const WS_URL := "ws://127.0.0.1:12543"
-const WS_URL := "ws://20.157.206.105:12543"
+#const WS_URL := "ws://20.157.206.105:12543"
+const WS_URL := "wss://rustvolleyball.polandcentral.cloudapp.azure.com"
 
 # Protocol magic bytes
 var MAGIC_HEADER := PackedByteArray([58, 41, 58, 80, 58, 68])  # ":):P:D"

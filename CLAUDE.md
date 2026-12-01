@@ -74,9 +74,9 @@ Godot: open `game/volleyball/project.godot` in Godot 4.5 and press F5 (main scen
 
 The protocol is custom binary and **little-endian**. The client and server must match byte for byte, so whenever you change one side, change the other too (`udp_server.rs` ↔ `volleyball_scene.gd`, and `debug_client.rs`).
 
-Ports: **TCP 12541**, **UDP 12542** and **WebSocket 12543**, server binds `0.0.0.0`. Client host is `TCP_HOST`/`UDP_HOST`/`WS_URL` at the top of `volleyball_scene.gd`. It's currently `127.0.0.1`, with the remote server IP commented out.
+Ports: **TCP 12541**, **UDP 12542** and **WebSocket 12543**, server binds `0.0.0.0`. Client host is `TCP_HOST`/`UDP_HOST`/`WS_URL` at the top of `volleyball_scene.gd`. They currently point at the Azure server (see Deployment), with the `127.0.0.1` variants commented out for local testing.
 
-**WebSocket transport** (web clients; browsers have no raw TCP/UDP): every packet below is sent unchanged as one binary WebSocket message, in both directions, over a single connection. The client uses it automatically in the Web export (`OS.has_feature("web")`), or on desktop with `godot --path game/volleyball -- --websocket`. A page served over HTTPS can only use `wss://`, which the server doesn't do itself (put a TLS reverse proxy in front).
+**WebSocket transport** (web clients; browsers have no raw TCP/UDP): every packet below is sent unchanged as one binary WebSocket message, in both directions, over a single connection. The client uses it automatically in the Web export (`OS.has_feature("web")`), or on desktop with `godot --path game/volleyball -- --websocket`. A page served over HTTPS can only use `wss://`. The server itself only speaks plain `ws://`; in production, Caddy provides TLS in front of it (see Deployment).
 
 **Client → server** (32 bytes, over TCP or UDP): `magic ":):P:D" [58,41,58,80,58,68]` (6) + opcode (2) + player_id u64 (8) + board_id u64 (8) + padding (8)
 
@@ -110,6 +110,42 @@ Flow: TCP connect → ID request → receive ID → UDP game request → board a
 - **Agreed direction:** Godot uses **only `.glb`** files. `.blend` sources stay in git (LFS) for backup but move to `assets_src/` at the repo root, outside the Godot project, so Godot never imports them.
 - **Open TODO:** `volleyball_scene.tscn` and `volleyball_scene_debug.tscn` still instance `res://volleyball_scene.blend` directly (Godot's Blender importer). To finish the migration: export `volleyball_scene.glb` from Blender, update both scenes to use it (new UID; check that node paths still match), then move the `.blend` to `assets_src/`.
 - Old full-size binary versions are still in git history from before LFS. Rewriting history with `git lfs migrate` was deliberately left for later.
+
+## Deployment (Azure VM)
+
+Server: VM `new-rust-volleyball-vm` (Ubuntu 24.04, region Poland Central), public IP `20.157.206.105`, DNS name `rustvolleyball.polandcentral.cloudapp.azure.com`. The DNS name is a free Azure "DNS name label", set on the VM's Public IP resource → Configuration, and it follows the IP if that ever changes. Web client: GitHub Pages (`https://jakubbraz.github.io/rust_volleyball/`).
+
+**Firewall:** the VM's network security group `new-rust-volleyball-vm-nsg` must allow inbound:
+
+| Port | Protocol | Used by |
+|---|---|---|
+| 22 | TCP | SSH |
+| 12541 | TCP | desktop client (player ID, pings) |
+| 12542 | UDP | desktop client (inputs, game state) |
+| 80, 443 | TCP | Caddy: `wss://` for the web client, and Let's Encrypt validation |
+| 12543 | TCP | optional: direct `ws://` without TLS, for testing only |
+
+**Running the game server:** it is not a service, so start it by hand after every reboot or update. Run it from the crate dir:
+```bash
+git pull && cargo build --release && ./target/release/starter
+```
+
+**Caddy (TLS for `wss://`):** browsers block plain `ws://` from an HTTPS page (mixed content), and the game server has no TLS. Caddy (`apt install caddy`) runs as a systemd service, starts on boot and terminates TLS on port 443. It gets and renews a Let's Encrypt certificate for the DNS name automatically, then forwards the WebSocket to the game server. `/etc/caddy/Caddyfile` (edit with `sudo`):
+```
+{
+    acme_ca https://acme-v02.api.letsencrypt.org/directory
+}
+
+rustvolleyball.polandcentral.cloudapp.azure.com {
+    reverse_proxy 127.0.0.1:12543
+}
+```
+- The global `acme_ca` block is optional. It stops Caddy 2.6 (Ubuntu's package) from falling back to ZeroSSL, which no longer works with that version.
+- Apply changes: `caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy`. Logs: `journalctl -u caddy -f`.
+- The client connects to `wss://rustvolleyball.polandcentral.cloudapp.azure.com` (default port 443, no path), set in `WS_URL` in `volleyball_scene.gd`.
+- Troubleshooting:
+  - `502 Bad Gateway` from that URL means Caddy is fine but the game server isn't running. A plain browser visit also gets a 502 even when the server is running, because the server only accepts WebSocket requests.
+  - `Timeout during connect (likely firewall problem)` in Caddy's log means ports 80/443 are closed in the NSG, so the certificate can't be obtained or renewed.
 
 ## Known issues / TODOs
 
