@@ -44,6 +44,11 @@ var OPCODE_RIGHT_RELEASED := PackedByteArray([67, 58])
 @export var compat_tonemap_mode := Environment.TONE_MAPPER_FILMIC
 @export var compat_exposure := 1.0
 
+# The player who scores a point spins around (client-side animation only).
+@export_group("Point celebration")
+@export var spin_turns := 3
+@export var spin_duration := 1.5  ## seconds
+
 # Connection state
 var tcp_stream := StreamPeerTCP.new()
 var udp_peer := PacketPeerUDP.new()
@@ -73,6 +78,9 @@ var game_over := false
 var score_label: Label3D
 # Spectators on the stands (fan_spawner.gd); told about scored points for the Mexican wave.
 var fan_spawner: Node
+# Celebration spin: running tween and starting yaw per character node.
+var _spin_tweens := {}
+var _rest_yaw := {}
 
 
 func _ready() -> void:
@@ -321,6 +329,10 @@ func _handle_udp_data(data: PackedByteArray) -> void:
 			# Only a real point, not the reset to 0 : 0 when a new game starts.
 			if new_score1 + new_score2 > score1 + score2:
 				fan_spawner.on_point_scored()
+			if new_score1 > score1:
+				_celebrate_point(parent_character_1)
+			if new_score2 > score2:
+				_celebrate_point(parent_character_2)
 			score1 = new_score1
 			score2 = new_score2
 			_update_score_label()
@@ -344,6 +356,27 @@ func _update_node_positions() -> void:
 	if ball:
 		ball.position.z = ball_pos.x
 		ball.position.y = ball_pos.y
+
+
+## Spins the scoring player's character around its vertical axis. Only rotation.y is
+## animated; position keeps coming from the server in _update_node_positions.
+func _celebrate_point(character: Node3D) -> void:
+	if character == null:
+		return
+	if not _rest_yaw.has(character):
+		_rest_yaw[character] = character.rotation.y
+	var rest_yaw: float = _rest_yaw[character]
+	# A new point during a spin restarts it from the resting angle.
+	var running: Tween = _spin_tweens.get(character)
+	if running:
+		running.kill()
+	character.rotation.y = rest_yaw
+
+	var tween := create_tween()
+	tween.tween_property(character, "rotation:y", rest_yaw + TAU * spin_turns, spin_duration) 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# Full turns end where they started; snap back to the exact angle.
+	tween.tween_callback(func(): character.rotation.y = rest_yaw)
+	_spin_tweens[character] = tween
 
 
 func _send_game_request() -> void:
