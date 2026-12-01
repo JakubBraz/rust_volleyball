@@ -25,6 +25,11 @@ const MODEL_HALF_HEIGHT := 0.5
 @export var wave_speed := 5.0
 ## Extra random delay per fan (seconds), so the wave front isn't perfectly straight.
 @export var wave_jitter := 0.08
+## How many times the wave crosses the stands; each pass goes the opposite way.
+@export var wave_passes := 2
+## Pause at each end before the wave comes back (seconds). With ~0.8 s the fans at the
+## ends land from their first jump before the return pass starts.
+@export var wave_turnaround_pause := 0.8
 
 var _fans: Array[Node3D] = []
 
@@ -46,6 +51,9 @@ func _spawn_fans() -> void:
 			fan.position = Vector3(0, MODEL_HALF_HEIGHT, 0)
 			var jitter := randf_range(-facing_jitter_degrees, facing_jitter_degrees)
 			fan.rotation.y = deg_to_rad(facing_yaw_degrees + jitter)
+			# Looking around stays inside the same range the starting angle was picked from.
+			fan.look_yaw_min = deg_to_rad(facing_yaw_degrees - facing_jitter_degrees)
+			fan.look_yaw_max = deg_to_rad(facing_yaw_degrees + facing_jitter_degrees)
 			# Child of the marker: it inherits the marker's position and rotation,
 			# so rotate a marker in the editor to change which way its fan faces.
 			# Added last, so fan.gd's _ready() already sees the model and its start position.
@@ -59,13 +67,18 @@ func on_point_scored() -> void:
 		return
 	# The stands run along Godot Z (the length of the court). The wave sweeps along Z,
 	# from one end or the other at random; fans in the same column (any row) go together.
-	var from_low_z := randf() < 0.5
+	# It then bounces back and forth: wave_passes crossings, alternating direction.
+	var first_from_low_z := randf() < 0.5
 	var min_z := INF
 	var max_z := -INF
 	for fan in _fans:
 		min_z = minf(min_z, fan.global_position.z)
 		max_z = maxf(max_z, fan.global_position.z)
-	for fan in _fans:
-		var z := fan.global_position.z
-		var distance := (z - min_z) if from_low_z else (max_z - z)
-		fan.start_wave_jump(distance / wave_speed + randf_range(0.0, wave_jitter))
+	var pass_time := (max_z - min_z) / wave_speed + wave_turnaround_pause
+	for pass_index in wave_passes:
+		var from_low_z := first_from_low_z != (pass_index % 2 == 1)
+		var pass_start := pass_index * pass_time
+		for fan in _fans:
+			var z := fan.global_position.z
+			var distance := (z - min_z) if from_low_z else (max_z - z)
+			fan.start_wave_jump(pass_start + distance / wave_speed + randf_range(0.0, wave_jitter))
