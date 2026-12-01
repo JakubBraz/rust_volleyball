@@ -29,6 +29,7 @@ rust_volleyball/              repo root
     ├── main_scene.tscn + main_scene.gd               OLD UDP-only client (legacy, hardcoded IP)
     ├── character_scene.tscn, character.gd, character.glb   Player character (random eye-blink animation)
     ├── bird_scene.tscn, bird.glb, path_follow_3d.gd  Decorative bird flying along a Path3D
+    ├── touch_controls.gd + ui/touch/*.png             On-screen touch buttons (placeholder images), added from volleyball_scene.gd
     ├── joint_root_1.gd, arm_*.gd, parent_character_1.gd    Physics arms (Generic6DOF joints) following the player
     └── *.hdr / *.exr         Sky HDRIs
 ```
@@ -100,6 +101,7 @@ Flow: TCP connect → ID request → receive ID → UDP game request → board a
 
 - The client maps server 2D to Godot 3D like this: **server x → Godot z**, server y → Godot y (`_update_node_positions`).
 - Left/right are **deliberately swapped** in `_handle_input` (`ui_left` sends RIGHT opcodes) to make up for the camera orientation. Don't "fix" this without also changing the camera or mapping.
+- Touch controls (`touch_controls.gd`) are `TouchScreenButton`s that press the same `ui_left`/`ui_right`/`ui_up` actions as the keyboard, so `_handle_input` (and its left/right swap) handles both. They show only on touchscreen devices; test on desktop with `godot --path game/volleyball -- --touch` (forces them visible, mouse acts as a finger).
 - `volleyball_scene.gd` exports `parent_character_1`, `parent_character_2` and `ball`, which are assigned in the scene. Visual characters, arms and joints follow these nodes.
 - The Godot editor rewrites `.tscn`, `.import` and `project.godot` on ordinary UI clicks. Expect noise in `git status`.
 

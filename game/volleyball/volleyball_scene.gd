@@ -72,6 +72,8 @@ var game_over := false
 
 func _ready() -> void:
 	_apply_compatibility_lighting()
+	# On-screen buttons for phones/tablets; they hide themselves without a touchscreen.
+	add_child(preload("res://touch_controls.gd").new())
 	add_child(preload("res://fan_spawner.gd").new())
 	use_websocket = OS.has_feature("web") or "--websocket" in OS.get_cmdline_user_args()
 	_connect_to_server()
