@@ -82,6 +82,7 @@ func _ready() -> void:
 	add_child(preload("res://touch_controls.gd").new())
 	fan_spawner = preload("res://fan_spawner.gd").new()
 	add_child(fan_spawner)
+	add_child(preload("res://wind.gd").new())
 	use_websocket = OS.has_feature("web") or "--websocket" in OS.get_cmdline_user_args()
 	_connect_to_server()
 
