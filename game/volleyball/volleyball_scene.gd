@@ -69,9 +69,13 @@ var score1 := 0
 var score2 := 0
 var game_over := false
 
+# Score text shown on the "board" mesh (from volleyball_scene.blend)
+var score_label: Label3D
+
 
 func _ready() -> void:
 	_apply_compatibility_lighting()
+	_create_score_label()
 	# On-screen buttons for phones/tablets; they hide themselves without a touchscreen.
 	add_child(preload("res://touch_controls.gd").new())
 	add_child(preload("res://fan_spawner.gd").new())
@@ -102,6 +106,38 @@ func _apply_compatibility_lighting() -> void:
 		world_env.environment = env
 	else:
 		push_warning("WorldEnvironment not found, skipping environment override")
+
+
+func _create_score_label() -> void:
+	var board := get_node_or_null("board") as Node3D
+	if not board:
+		push_warning("board node not found, score will not be shown")
+		return
+
+	# The board is a thin box whose front face points at +x, toward the camera. The label is
+	# added as a sibling, not a child, so the board's non-uniform scale doesn't stretch the text.
+	var half_depth := 0.0625
+	var mesh := board as MeshInstance3D
+	if mesh:
+		half_depth = mesh.get_aabb().end.x * board.scale.x
+
+	score_label = Label3D.new()
+	score_label.name = "score_label"
+	score_label.font_size = 96
+	score_label.outline_size = 12
+	score_label.modulate = Color.WHITE
+	score_label.outline_modulate = Color.BLACK
+	add_child(score_label)
+	# Label3D text faces +z; rotating 90° around y makes it face +x. Seen from the camera,
+	# player 1 (higher z) is on the left, so "score1 : score2" reads in court order.
+	score_label.global_position = board.global_position + Vector3(half_depth + 0.01, 0, 0)
+	score_label.global_rotation = Vector3(0, PI / 2, 0)
+	_update_score_label()
+
+
+func _update_score_label() -> void:
+	if score_label:
+		score_label.text = "%d : %d" % [score1, score2]
 
 
 func _connect_to_server() -> void:
@@ -274,10 +310,14 @@ func _handle_udp_data(data: PackedByteArray) -> void:
 		player1_pos.y = _bytes_to_float(data.slice(20, 24))
 		player2_pos.x = _bytes_to_float(data.slice(24, 28))
 		player2_pos.y = _bytes_to_float(data.slice(28, 32))
-		score1 = _bytes_to_int32(data.slice(32, 36))
-		score2 = _bytes_to_int32(data.slice(36, 40))
+		var new_score1 := data.decode_u32(32)
+		var new_score2 := data.decode_u32(36)
 		game_over = data[40] == 1
-		
+		if new_score1 != score1 or new_score2 != score2:
+			score1 = new_score1
+			score2 = new_score2
+			_update_score_label()
+
 		_update_node_positions()
 
 
