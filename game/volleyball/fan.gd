@@ -5,6 +5,9 @@ extends Node3D
 ## - Jump: every few seconds (random), the fan jumps (hand-made gravity, no physics engine) and
 ##   swings "arm_left" / "arm_right" up and back down around the character's center while in the air.
 ##
+## - Mexican wave: fan_spawner.gd calls start_wave_jump(delay); after the delay the fan does
+##   a big jump with arms fully up. Random jumps are paused while a wave jump is pending.
+##
 ## All parts are looked up by name under the model's "root" node.
 
 @export_group("Blink")
@@ -21,6 +24,10 @@ extends Node3D
 @export var gravity := 9.8
 @export var arm_swing_min_degrees := 60.0  ## how far the arms go up at the top of the jump (min)
 @export var arm_swing_max_degrees := 120.0 ## (max)
+
+@export_group("Mexican wave")
+@export var wave_jump_height := 0.6
+@export var wave_arm_swing_degrees := 150.0
 
 var _eyes: Array[Node3D] = []
 var _eye_rest_bases: Array[Basis] = []
@@ -41,6 +48,7 @@ var _velocity := 0.0
 var _air_time := 0.0
 var _jump_elapsed := 0.0
 var _arm_swing := 0.0  # radians, chosen per jump
+var _wave_delay := -1.0  # seconds until the wave jump; < 0 = no wave pending
 
 
 func _ready() -> void:
@@ -100,7 +108,20 @@ func _update_blink(delta: float) -> void:
 		_eyes[i].basis = squash_basis * _eye_rest_bases[i]
 
 
+## Do a wave jump after `delay` seconds (called by fan_spawner.gd).
+func start_wave_jump(delay: float) -> void:
+	_wave_delay = delay
+
+
 func _update_jump(delta: float) -> void:
+	if _wave_delay >= 0.0:
+		_wave_delay -= delta
+		if _wave_delay < 0.0:
+			# Starts even mid-air, so the wave never skips a fan that was already jumping.
+			_start_jump(true)
+		elif not _jumping:
+			return  # Waiting for the wave: no random jumps in the meantime.
+
 	if not _jumping:
 		_jump_wait -= delta
 		if _jump_wait > 0.0:
@@ -124,12 +145,13 @@ func _update_jump(delta: float) -> void:
 	_pose_arm(_arm_right, _arm_right_rest, -angle)
 
 
-func _start_jump() -> void:
-	var height := randf_range(jump_height_min, jump_height_max)
+func _start_jump(wave := false) -> void:
+	var height := wave_jump_height if wave else randf_range(jump_height_min, jump_height_max)
 	_velocity = sqrt(2.0 * gravity * height)
 	_air_time = 2.0 * _velocity / gravity
 	_jump_elapsed = 0.0
-	_arm_swing = deg_to_rad(randf_range(arm_swing_min_degrees, arm_swing_max_degrees))
+	var swing := wave_arm_swing_degrees if wave else randf_range(arm_swing_min_degrees, arm_swing_max_degrees)
+	_arm_swing = deg_to_rad(swing)
 	_jumping = true
 
 

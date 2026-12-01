@@ -71,6 +71,8 @@ var game_over := false
 
 # Score text shown on the "board" mesh (from volleyball_scene.blend)
 var score_label: Label3D
+# Spectators on the stands (fan_spawner.gd); told about scored points for the Mexican wave.
+var fan_spawner: Node
 
 
 func _ready() -> void:
@@ -78,7 +80,8 @@ func _ready() -> void:
 	_create_score_label()
 	# On-screen buttons for phones/tablets; they hide themselves without a touchscreen.
 	add_child(preload("res://touch_controls.gd").new())
-	add_child(preload("res://fan_spawner.gd").new())
+	fan_spawner = preload("res://fan_spawner.gd").new()
+	add_child(fan_spawner)
 	use_websocket = OS.has_feature("web") or "--websocket" in OS.get_cmdline_user_args()
 	_connect_to_server()
 
@@ -314,6 +317,9 @@ func _handle_udp_data(data: PackedByteArray) -> void:
 		var new_score2 := data.decode_u32(36)
 		game_over = data[40] == 1
 		if new_score1 != score1 or new_score2 != score2:
+			# Only a real point, not the reset to 0 : 0 when a new game starts.
+			if new_score1 + new_score2 > score1 + score2:
+				fan_spawner.on_point_scored()
 			score1 = new_score1
 			score2 = new_score2
 			_update_score_label()

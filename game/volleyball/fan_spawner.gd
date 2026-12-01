@@ -1,6 +1,7 @@
 extends Node
 ## Spawns a random fan model on every spawn marker (Marker3D named "fan_spawn*")
 ## that is a sibling of this node. Purely decorative, client-side only.
+## After a point (on_point_scored), the crowd may do a Mexican wave along the stands.
 
 const FAN_MODELS: Array[PackedScene] = [
 	preload("res://character5.glb"),
@@ -21,6 +22,16 @@ const MODEL_HALF_HEIGHT := 0.5
 @export var facing_jitter_degrees := 30.0
 ## Chance (0..1) that a seat stays empty, rolled separately for every spawn point.
 @export_range(0.0, 1.0) var empty_seat_chance := 0.15
+
+@export_group("Mexican wave")
+## Chance (0..1) that a scored point starts a wave.
+@export_range(0.0, 1.0) var wave_chance := 0.3
+## How fast the wave travels along the stands, in units per second.
+@export var wave_speed := 5.0
+## Extra random delay per fan (seconds), so the wave front isn't perfectly straight.
+@export var wave_jitter := 0.08
+
+var _fans: Array[Node3D] = []
 
 
 func _ready() -> void:
@@ -45,6 +56,25 @@ func _spawn_fans() -> void:
 			# so rotate a marker in the editor to change which way its fan faces.
 			# Added last, so fan.gd's _ready() already sees the model and its start position.
 			node.add_child(fan)
+			_fans.append(fan)
+
+
+## Called by volleyball_scene.gd whenever a player scores.
+func on_point_scored() -> void:
+	if _fans.is_empty() or randf() >= wave_chance:
+		return
+	# The stands run along Godot Z (the length of the court). The wave sweeps along Z,
+	# from one end or the other at random; fans in the same column (any row) go together.
+	var from_low_z := randf() < 0.5
+	var min_z := INF
+	var max_z := -INF
+	for fan in _fans:
+		min_z = minf(min_z, fan.global_position.z)
+		max_z = maxf(max_z, fan.global_position.z)
+	for fan in _fans:
+		var z := fan.global_position.z
+		var distance := (z - min_z) if from_low_z else (max_z - z)
+		fan.start_wave_jump(distance / wave_speed + randf_range(0.0, wave_jitter))
 
 
 func _hide_debug_parts(fan: Node) -> void:
