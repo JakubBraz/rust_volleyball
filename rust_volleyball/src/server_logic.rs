@@ -27,6 +27,7 @@ pub struct GameStateSerialized {
     pub score1: u32,
     pub score2: u32,
     pub game_over: bool,
+    pub time_to_start: u32,
 }
 
 pub fn start(logic_sender: Sender<LogicMessage>, logic_receiver: Receiver<LogicMessage>, udp_sender: Sender<SenderMsg>) {
@@ -48,6 +49,7 @@ pub fn start(logic_sender: Sender<LogicMessage>, logic_receiver: Receiver<LogicM
                                 let (bx, by, br) = board.ball();
                                 let (p1x, p1y, p1r, p2x, p2y, _p2r) = board.players();
                                 let (score1, score2, game_over) = board.points();
+                                let time_to_start = board.time_to_start();
                                 let serialized = GameStateSerialized {
                                     ball_pos: (bx, by),
                                     ball_radius: br,
@@ -56,10 +58,16 @@ pub fn start(logic_sender: Sender<LogicMessage>, logic_receiver: Receiver<LogicM
                                     player2_pos: (p2x, p2y),
                                     score1,
                                     score2,
-                                    game_over
+                                    game_over,
+                                    time_to_start,
                                 };
-                                notify(&udp_sender, SenderMsg::GameLogicState(*player1, serialized));
-                                notify(&udp_sender, SenderMsg::GameLogicState(*player2, serialized));
+                                // this is ugly, Option should be used
+                                if *player1 > 0 {
+                                    notify(&udp_sender, SenderMsg::GameLogicState(*player1, serialized));
+                                }
+                                if *player2 > 0 {
+                                    notify(&udp_sender, SenderMsg::GameLogicState(*player2, serialized));
+                                }
                             }
                             true
                         }
@@ -72,13 +80,20 @@ pub fn start(logic_sender: Sender<LogicMessage>, logic_receiver: Receiver<LogicM
                     MsgIn::GameRequest(player_id) => {
                         let (new_player_id, board_id) = match player_in_lobby {
                             None => {
+                                // todo rethink and rework, currently the waiting player is always on the left side of the screen, and it is hardcoded on client side too; better send that information via protocol
                                 let game_id: u64 = rng.random();
                                 player_in_lobby = Some((player_id, game_id));
+                                boards.insert(game_id, (player_id, 0, GameState::new()));
                                 (player_id, game_id)
                             }
                             Some((waiting_player_id, board_id)) => {
-                                let game = GameState::new();
-                                boards.insert(board_id, (waiting_player_id, player_id, game));
+                                match boards.get_mut(&board_id) {
+                                    None => log::error!("No board with id {}", board_id),
+                                    Some((_waiting_player, current_player, game_state)) => {
+                                        game_state.restart_game();
+                                        *current_player = player_id;
+                                    }
+                                };
                                 player_in_lobby = None;
                                 send_tcp_message(&player_channels, player_id, TcpMessage::SetOpponent(waiting_player_id));
                                 send_tcp_message(&player_channels, waiting_player_id, TcpMessage::SetOpponent(player_id));

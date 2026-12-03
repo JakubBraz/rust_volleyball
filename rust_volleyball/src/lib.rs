@@ -25,6 +25,11 @@ const POINT_LIMIT: u32 = 10;
 const POINT_RESET: u64 = 180;
 const GRAVITY_AFTER: u64 = 180;
 
+// when someone calls game_restart (for example server, once both players are connected) after that number of frames game will re-start
+const RESTART_AFTER: u64 = 300;
+
+const PRE_GAME_MAGIC_NUMBER: u32 = 1013;
+
 pub struct GameState {
     rigid_body_set: RigidBodySet,
     collider_set: ColliderSet,
@@ -63,8 +68,10 @@ pub struct GameState {
     ball_for_1: bool,
     ball_touch: bool,
     reset_frame: u64,
+    restart_frame: u64,
     enable_gravity_frame: u64,
     game_over: bool,
+    pre_game: bool,
     event_handler_receiver: Receiver<CollisionEvent>,
 
     player_input: HashMap<RigidBodyHandle, [bool; 2]>,
@@ -112,8 +119,10 @@ impl GameState {
             ball_for_1: ball_touch_1,
             ball_touch: ball_touch_1,
             reset_frame: 0,
+            restart_frame: 0,
             enable_gravity_frame: GRAVITY_AFTER,
             game_over: false,
+            pre_game: true,
             event_handler_receiver: receiver,
 
             player_input: Default::default(),
@@ -228,6 +237,18 @@ impl GameState {
         (self.points1, self.points2, self.game_over)
     }
 
+    pub fn time_to_start(&self) -> u32 {
+        if self.restart_frame > 0 {
+            ((self.restart_frame - self.frame_counter) as f32 * TIME_STEP).ceil() as u32
+        }
+        else if self.pre_game {
+            PRE_GAME_MAGIC_NUMBER
+        }
+        else {
+            0
+        }
+    }
+
     pub fn step(&mut self) -> bool {
         let frame_time = self.last_update.elapsed().as_secs_f32();
         // log::debug!("frame elapsed: {}", frame_time);
@@ -276,11 +297,15 @@ impl GameState {
                             // loses it, no matter who touched the ball last.
                             if self.ball().0 < self.net().0 {
                                 // Player 2's side (x < net)
-                                self.points1 += 1;
+                                if !self.pre_game {
+                                    self.points1 += 1;
+                                }
                                 self.ball_for_1 = true;
                             } else {
                                 // Player 1's side
-                                self.points2 += 1;
+                                if !self.pre_game {
+                                    self.points2 += 1;
+                                }
                                 self.ball_for_1 = false;
                             }
                             self.points_added = true;
@@ -332,6 +357,11 @@ impl GameState {
             //         }
             //     }
             // }
+
+            if self.frame_counter == self.restart_frame {
+                *self = Self::new();
+                self.pre_game = false;
+            };
 
             if self.frame_counter == self.reset_frame {
                 self.points_added = false;
@@ -434,6 +464,11 @@ impl GameState {
         else {
             self.player_input.insert(handle, [false, right]);
         }
+    }
+
+    // it actually triggers starting the game, transit from pre-game
+    pub fn restart_game(&mut self) {
+        self.restart_frame = self.frame_counter + RESTART_AFTER;
     }
 }
 

@@ -33,6 +33,7 @@ rust_volleyball/              repo root
     ├── player_spawner.gd    Creates both player nodes in code + a random character each (blink.gd, eye_blink.gd, arm_rig.gd physics arms built in code)
     ├── fan_spawner.gd + fan.gd   Spectators on fan_spawn* markers: blink, random jumps, Mexican wave after points
     ├── wind.gd              Tree sway (tree_*)
+    ├── screen_transition.gd Iris (closing black circle) on the local player; hides the snap when a game restarts after the countdown
     ├── touch_controls.gd + ui/touch/*.png             On-screen touch buttons (placeholder images), added from volleyball_scene.gd
     ├── arm_rig.gd           Physics arms (Generic6DOF joints) following a player; rig built by player_spawner.gd
     ├── joint_root_1.gd, arm_1.gd, arm_2.gd, parent_character_1.gd    OLD player-1 arm scripts, no longer used by the main scene
@@ -65,7 +66,7 @@ Godot: open `game/volleyball/project.godot` in Godot 4.5 and press F5 (main scen
 2. **UDP sender** (`udp_server::start_sender`) keeps `player_id → ReplyTo` and sends board assignments and state packets. `ReplyTo` is either a UDP `SocketAddr` or a WebSocket connection's outgoing channel.
 3. **TCP server** (`tcp_server`, Tokio current-thread runtime) gives each connection a random `u64` player ID and tracks pings (disconnect after 30 s without one). It also emits `LogicMessage::CalculateBoard` at **100 Hz**.
 4. **WebSocket server** (`ws_server`, own Tokio runtime) does the TCP and UDP jobs over one connection for web clients.
-5. **Logic** (`server_logic::start`) holds the single-slot lobby and `boards: HashMap<board_id, (p1, p2, GameState)>`. On each tick it steps every board and sends the state to both players.
+5. **Logic** (`server_logic::start`) holds the single-slot lobby and `boards: HashMap<board_id, (p1, p2, GameState)>`. The board is created when the first player joins (p2 = 0 until the opponent arrives). The second player's join calls `GameState::restart_game()`, which replaces the state with `GameState::new()` after `RESTART_AFTER` frames. On each tick it steps every board and sends the state to its players (skipping id 0).
 
 `GameState::step()` runs a fixed **60 Hz** physics step (`TIME_STEP`), with as many steps as wall-clock time allows. It returns `true` if it stepped, and the state is broadcast only then.
 
@@ -98,9 +99,9 @@ Ports: **TCP 12541**, **UDP 12542** and **WebSocket 12543**, server binds `0.0.0
 **Server → client:**
 - TCP, 8 bytes: player ID u64 (response to the ID request). Later, another 8 bytes: opponent ID, sent when a match starts.
 - UDP, 32 bytes, board assignment: `[12,64,13,56]` + player_id u64 + board_id u64.
-- UDP, 64 bytes, game state: ball_radius f32, ball x/y f32, player_radius f32, p1 x/y f32, p2 x/y f32, score1 u32, score2 u32, game_over u8 (byte 40).
+- UDP, 64 bytes, game state: ball_radius f32, ball x/y f32, player_radius f32, p1 x/y f32, p2 x/y f32, score1 u32, score2 u32, game_over u8 (byte 40), time_to_start u32 (bytes 41..45). `time_to_start` is `PRE_GAME_MAGIC_NUMBER` = 1013 while waiting for an opponent, then the seconds left in the pre-game countdown (`RESTART_AFTER` frames), then 0 during play. The client shows it on the score board instead of the score.
 
-Flow: TCP connect → ID request → receive ID → UDP game request → board assignment (when the 2nd player joins) → send inputs and receive state over UDP. Keep pinging over TCP.
+Flow: TCP connect → ID request → receive ID → UDP game request → board assignment (immediately; the first player gets a board on their own and receives state with `time_to_start` = 1013 while waiting) → 2nd player joins: countdown, then a fresh game → send inputs and receive state over UDP. Keep pinging over TCP.
 
 ## Godot client notes
 

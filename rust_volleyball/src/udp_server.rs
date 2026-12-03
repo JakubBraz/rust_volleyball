@@ -149,6 +149,7 @@ fn parse_to_packet(state: &GameStateSerialized) -> [u8; 64] {
     packet[32..36].copy_from_slice(&state.score1.to_le_bytes());
     packet[36..40].copy_from_slice(&state.score2.to_le_bytes());
     packet[40] = if state.game_over { 1 } else { 0 };
+    packet[41 .. 45].copy_from_slice(&state.time_to_start.to_le_bytes());
     packet
 }
 

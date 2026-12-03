@@ -74,6 +74,25 @@ var player2_pos := Vector2.ZERO
 var score1 := 0
 var score2 := 0
 var game_over := false
+# Seconds until the match starts (bytes 41..45 of the state packet). The server sends
+# PRE_GAME_MAGIC_NUMBER while waiting for an opponent, then counts down (e.g. 5, 4, 3, 2, 1),
+# then 0 during play. Must match PRE_GAME_MAGIC_NUMBER in lib.rs.
+const PRE_GAME_MAGIC_NUMBER := 1013
+var time_to_start := 0
+# "GO!" stays on the board this long after the countdown ends, then the score comes back.
+const GO_DURATION := 1.0
+var _showing_go := false
+# Restart transition: during the last countdown second an iris (black circle) closes on the
+# local player's character, so the snap of the ball and players back to their start
+# positions happens in the dark, then it opens again on the character when the game starts.
+@export_group("Restart transition")
+@export var restart_iris_close := 0.9  ## seconds, should stay under 1 s (the last countdown second)
+@export var restart_iris_open := 0.6  ## seconds
+var screen_transition: Node
+# Which character this client controls. The server makes the player who waited in the lobby
+# player 1, and only that player ever receives PRE_GAME_MAGIC_NUMBER, so seeing it means "I'm
+# player 1". (The protocol has no explicit side field.)
+var _is_player1 := false
 
 # Score text shown on the "board" mesh (from volleyball_scene.blend)
 var score_label: Label3D
@@ -89,6 +108,8 @@ func _ready() -> void:
 	_create_score_label()
 	# On-screen buttons for phones/tablets; they hide themselves without a touchscreen.
 	add_child(preload("res://touch_controls.gd").new())
+	screen_transition = preload("res://screen_transition.gd").new()
+	add_child(screen_transition)
 	fan_spawner = preload("res://fan_spawner.gd").new()
 	add_child(fan_spawner)
 	# The two players, each a random character (spawn positions are in player_spawner.gd).
@@ -154,9 +175,46 @@ func _create_score_label() -> void:
 	_update_score_label()
 
 
+## Shows, in order of priority: connecting / waiting for an opponent / countdown / "GO!" / score.
 func _update_score_label() -> void:
-	if score_label:
+	if not score_label:
+		return
+	var message := ""
+	if not game_started:
+		message = "Connecting..."
+	elif time_to_start == PRE_GAME_MAGIC_NUMBER:
+		message = "Waiting for\nopponent..."
+	elif time_to_start > 0:
+		message = "Game starts in\n%d %s" % [time_to_start, "second" if time_to_start == 1 else "seconds"]
+	elif _showing_go:
+		message = "GO!"
+	if message.is_empty():
+		score_label.font_size = 96
 		score_label.text = "%d : %d" % [score1, score2]
+	else:
+		# Smaller font so the longer messages fit on the board.
+		score_label.font_size = 48
+		score_label.text = message
+
+
+func _set_time_to_start(value: int) -> void:
+	if value == time_to_start:
+		return
+	var countdown_finished := time_to_start > 0 and time_to_start != PRE_GAME_MAGIC_NUMBER and value == 0
+	time_to_start = value
+	if value == PRE_GAME_MAGIC_NUMBER:
+		_is_player1 = true
+	var my_character := parent_character_1 if _is_player1 else parent_character_2
+	# The server counts in whole seconds (rounded up), so 1 arrives with ~1 s left.
+	if value == 1:
+		screen_transition.iris_close(my_character, restart_iris_close)
+	if countdown_finished:
+		screen_transition.iris_open(my_character, restart_iris_open)
+		_showing_go = true
+		get_tree().create_timer(GO_DURATION).timeout.connect(func():
+			_showing_go = false
+			_update_score_label())
+	_update_score_label()
 
 
 func _connect_to_server() -> void:
@@ -316,13 +374,15 @@ func _handle_udp_data(data: PackedByteArray) -> void:
 		player_id = _bytes_to_int64(data.slice(4, 12))
 		board_id = _bytes_to_int64(data.slice(12, 20))
 		game_started = true
+		_update_score_label()
 		print("Game assigned - Player ID: %d, Board ID: %d" % [player_id, board_id])
 		return
 	
 	# Game state update (64 bytes)
 	# Format: ball_radius(4) + ball_x(4) + ball_y(4) + player_radius(4) + 
-	#         p1_x(4) + p1_y(4) + p2_x(4) + p2_y(4) + score1(4) + score2(4) + game_over(1)
-	if data.size() >= 41:
+	#         p1_x(4) + p1_y(4) + p2_x(4) + p2_y(4) + score1(4) + score2(4) + game_over(1) +
+	#         time_to_start u32 (4, bytes 41..45)
+	if data.size() >= 45:
 		ball_pos.x = _bytes_to_float(data.slice(4, 8))
 		ball_pos.y = _bytes_to_float(data.slice(8, 12))
 		player1_pos.x = _bytes_to_float(data.slice(16, 20))
@@ -343,6 +403,7 @@ func _handle_udp_data(data: PackedByteArray) -> void:
 			score1 = new_score1
 			score2 = new_score2
 			_update_score_label()
+		_set_time_to_start(data.decode_u32(41))
 
 		_update_node_positions()
 
