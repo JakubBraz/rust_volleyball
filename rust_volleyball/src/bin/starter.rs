@@ -1,7 +1,7 @@
 use std::net::UdpSocket;
 use std::sync::mpsc::channel;
 use std::thread::spawn;
-use metrics_exporter_prometheus::PrometheusBuilder;
+use metrics_exporter_prometheus::{Matcher, PrometheusBuilder};
 use rust_volleyball::{server_logic, tcp_server, udp_server, ws_server};
 
 /*
@@ -26,6 +26,7 @@ fn main() {
 
     PrometheusBuilder::new()
         .with_http_listener(([127, 0, 0, 1], 9000))
+        // .set_buckets_for_metric(Matcher::Suffix("_seconds".into()), &[])
         .install()
         .expect("failed to start Prometheus exporter");
 

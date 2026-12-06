@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
 use log::{debug, error};
-use metrics::counter;
+use metrics::{counter, gauge, histogram};
 use rand::Rng;
 use tokio::sync::mpsc::UnboundedSender;
 use crate::GameState;
@@ -41,6 +41,7 @@ pub fn start(logic_sender: Sender<LogicMessage>, logic_receiver: Receiver<LogicM
         match logic_receiver.recv() {
             Ok(m) => match m {
                 LogicMessage::CalculateBoard => {
+                    let time_elapsed = Instant::now();
                     boards.retain(|_board_id, (player1, player2, board)| {
                         if !player_channels.contains_key(player1) && !player_channels.contains_key(player2) {
                             false
@@ -73,6 +74,8 @@ pub fn start(logic_sender: Sender<LogicMessage>, logic_receiver: Receiver<LogicM
                             true
                         }
                     });
+                    gauge!("volleyball_active_boards").set(boards.len() as u32);
+                    histogram!("volleyball_server_tick_duration_seconds").record(time_elapsed.elapsed().as_secs_f64());
                 }
                 LogicMessage::SetChannel(player_id, channel) => {
                     player_channels.insert(player_id, channel);
