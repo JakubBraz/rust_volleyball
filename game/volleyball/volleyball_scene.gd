@@ -105,7 +105,10 @@ var _rest_yaw := {}
 
 func _ready() -> void:
 	_apply_compatibility_lighting()
+	# Visual styles, cycled with P. Added first, so it also styles everything spawned below.
+	add_child(preload("res://style_switcher.gd").new())
 	_create_score_label()
+	_add_ball_marker()
 	# On-screen buttons for phones/tablets; they hide themselves without a touchscreen.
 	add_child(preload("res://touch_controls.gd").new())
 	screen_transition = preload("res://screen_transition.gd").new()
@@ -121,6 +124,19 @@ func _ready() -> void:
 	add_child(preload("res://wind.gd").new())
 	use_websocket = OS.has_feature("web") or "--websocket" in OS.get_cmdline_user_args()
 	_connect_to_server()
+
+
+## Landing marker on the ground under the ball. It replaces the ball's own shadow: the sun
+## shadow falls at an angle, and two shadows at once look wrong.
+func _add_ball_marker() -> void:
+	if ball == null:
+		return
+	if ball is GeometryInstance3D:
+		ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var marker := preload("res://ball_marker.gd").new()
+	marker.name = "ball_marker"
+	marker.target = ball
+	add_child(marker)
 
 
 func _apply_compatibility_lighting() -> void:
