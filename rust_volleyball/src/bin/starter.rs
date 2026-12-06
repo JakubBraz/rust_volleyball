@@ -1,8 +1,8 @@
+use metrics_exporter_prometheus::{Matcher, PrometheusBuilder};
+use rust_volleyball::{server_logic, tcp_server, udp_server, ws_server};
 use std::net::UdpSocket;
 use std::sync::mpsc::channel;
 use std::thread::spawn;
-use metrics_exporter_prometheus::{Matcher, PrometheusBuilder};
-use rust_volleyball::{server_logic, tcp_server, udp_server, ws_server};
 
 /*
 todo
@@ -26,7 +26,18 @@ fn main() {
 
     PrometheusBuilder::new()
         .with_http_listener(([127, 0, 0, 1], 9000))
-        // .set_buckets_for_metric(Matcher::Suffix("_seconds".into()), &[])
+        .set_buckets_for_metric(
+            Matcher::Full("volleyball_server_tick_duration_seconds".into()),
+            &[
+                0.000005, 0.00001, 0.000025, 0.00005, // 5, 10, 25, 50 µs: normal ticks today
+                0.0001, 0.00025, 0.0005, // 100, 250, 500 µs: spikes today
+                0.001, 0.0025, 0.005,
+                0.01, // 1–10 ms: as boards are added, 10 ms = budget as game loop ticks are set to 100 per second,
+                // so if they below 10ms, they keep the pace and nothing is behind (and the messaging queue doesn't grow)
+                0.025, // over budget
+            ],
+        )
+        .expect("failed to setup metric buckets")
         .install()
         .expect("failed to start Prometheus exporter");
 
@@ -44,7 +55,8 @@ fn main() {
     let tcp_server = spawn(move || tcp_server::start(tcp_logic_sender));
     let ws_logic_sender = logic_sender.clone();
     let ws_server = spawn(move || ws_server::start(ws_logic_sender));
-    let server_logic = spawn(move || server_logic::start(logic_sender, logic_receiver, udp_sender_ch));
+    let server_logic =
+        spawn(move || server_logic::start(logic_sender, logic_receiver, udp_sender_ch));
 
     udp_server.join().unwrap();
     tcp_server.join().unwrap();
