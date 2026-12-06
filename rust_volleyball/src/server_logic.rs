@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
 use log::{debug, error};
+use metrics::counter;
 use rand::Rng;
 use tokio::sync::mpsc::UnboundedSender;
 use crate::GameState;
@@ -92,6 +93,7 @@ pub fn start(logic_sender: Sender<LogicMessage>, logic_receiver: Receiver<LogicM
                                     Some((_waiting_player, current_player, game_state)) => {
                                         game_state.restart_game();
                                         *current_player = player_id;
+                                        counter!("volleyball_match_started_total").increment(1);
                                     }
                                 };
                                 player_in_lobby = None;

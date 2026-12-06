@@ -1,0 +1,11 @@
+#copy that config into the VM with prometheus
+
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: rust_volleyball
+    static_configs:
+      - targets: ["127.0.0.1:9000"]
+        labels:
+          game: volleyball

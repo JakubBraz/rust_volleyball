@@ -1,6 +1,7 @@
 use std::net::UdpSocket;
 use std::sync::mpsc::channel;
 use std::thread::spawn;
+use metrics_exporter_prometheus::PrometheusBuilder;
 use rust_volleyball::{server_logic, tcp_server, udp_server, ws_server};
 
 /*
@@ -22,6 +23,11 @@ fn main() {
         .format_timestamp(Some(env_logger::TimestampPrecision::Millis))
         .init();
     log::info!("Main start");
+
+    PrometheusBuilder::new()
+        .with_http_listener(([127, 0, 0, 1], 9000))
+        .install()
+        .expect("failed to start Prometheus exporter");
 
     let udp_socket = UdpSocket::bind("0.0.0.0:12542").unwrap();
     let socket_sender = udp_socket.try_clone().unwrap();
