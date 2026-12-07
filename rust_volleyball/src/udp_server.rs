@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::net::{SocketAddr, UdpSocket};
 use std::sync::mpsc::{Receiver, Sender};
+use metrics::counter;
 use crate::server_logic::{GameStateSerialized, LogicMessage};
 use crate::server_logic::LogicMessage::PlayerMsg;
 
@@ -11,6 +12,7 @@ pub fn start(socket: UdpSocket, logic_sender: Sender<LogicMessage>) {
         match socket.recv_from(&mut buf) {
             Ok((len, sender_addr)) => {
                 log::debug!("{} bytes received from {}, received: {:?}", len, sender_addr, &buf[..len]);
+                counter!("volleyball_packets_received_total", "transport" => "udp").increment(1);
                 match parse_packet(&buf[..len]) {
                     Ok(PacketMsg::Input(p_id, b_id, key)) => if let Err(e) = logic_sender.send(PlayerMsg(ReplyTo::Udp(sender_addr), MsgIn::Input(p_id, b_id, key))) {
                         log::error!("Cannot send player message, {e}");
@@ -40,7 +42,13 @@ pub enum ReplyTo {
 impl ReplyTo {
     fn send(&self, socket: &UdpSocket, data: &[u8]) -> Result<(), String> {
         match self {
-            ReplyTo::Udp(addr) => socket.send_to(data, addr).map(|_| ()).map_err(|e| e.to_string()),
+            ReplyTo::Udp(addr) => {
+                let result = socket.send_to(data, addr).map(|_| ()).map_err(|e| e.to_string());
+                if result.is_ok() {
+                    counter!("volleyball_packets_sent_total", "transport" => "udp").increment(1);
+                }
+                result
+            },
             ReplyTo::WebSocket(channel) => channel.send(data.to_vec()).map_err(|e| e.to_string()),
         }
     }

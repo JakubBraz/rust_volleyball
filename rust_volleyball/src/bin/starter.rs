@@ -3,7 +3,6 @@ use rust_volleyball::{server_logic, tcp_server, udp_server, ws_server};
 use std::net::UdpSocket;
 use std::sync::mpsc::channel;
 use std::thread::spawn;
-
 /*
 todo
 - server sends player_id and board_id only in the first packet, should it send the same packet every time (containing the ids)?

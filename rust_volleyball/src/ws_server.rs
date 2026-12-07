@@ -9,6 +9,7 @@ use std::net::SocketAddr;
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 use futures_util::{SinkExt, StreamExt};
+use metrics::counter;
 use rand::Rng;
 use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
@@ -102,10 +103,15 @@ async fn handle_connection(stream: TcpStream, addr: SocketAddr, logic_sender: Se
                 TcpMessage::SetOpponent(opponent) => opponent_id = Some(opponent),
             },
             Some(packet) = packet_receiver.recv() => {
-                if let Err(e) = ws_write.send(Message::binary(packet)).await {
-                    log::warn!("Cannot send WebSocket packet, {player_id}, error: {e}");
-                    disconnect(opponent_id);
-                    break;
+                match ws_write.send(Message::binary(packet)).await {
+                    Ok(_) => {
+                        counter!("volleyball_packets_sent_total", "transport" => "ws").increment(1);
+                    }
+                    Err(e) => {
+                        log::warn!("Cannot send WebSocket packet, {player_id}, error: {e}");
+                        disconnect(opponent_id);
+                        break;
+                    }
                 }
             }
             incoming = ws_read.next() => {
@@ -114,26 +120,34 @@ async fn handle_connection(stream: TcpStream, addr: SocketAddr, logic_sender: Se
                     last_ping = Instant::now();
                 }
                 match incoming {
-                    Some(Ok(Message::Binary(data))) => match udp_server::parse_packet(&data) {
-                        Ok(PacketMsg::PlayerIdRequest) => {
-                            if let Err(e) = ws_write.send(Message::binary(player_id.to_le_bytes().to_vec())).await {
-                                log::error!("Cannot send player ID over WebSocket, {player_id}, error: {e}");
-                                disconnect(opponent_id);
-                                break;
+                    Some(Ok(Message::Binary(data))) => {
+                        counter!("volleyball_packets_received_total", "transport" => "ws").increment(1);
+                        match udp_server::parse_packet(&data) {
+                            Ok(PacketMsg::PlayerIdRequest) => {
+                                match ws_write.send(Message::binary(player_id.to_le_bytes().to_vec())).await {
+                                    Ok(_) => {
+                                        counter!("volleyball_packets_sent_total", "transport" => "ws").increment(1);
+                                    }
+                                    Err(e) => {
+                                        log::error!("Cannot send player ID over WebSocket, {player_id}, error: {e}");
+                                        disconnect(opponent_id);
+                                        break;
+                                    }
+                                }
                             }
-                        }
-                        Ok(PacketMsg::Ping(_player_id, _board_id)) => log::debug!("Ping from WebSocket player {player_id}"),
-                        Ok(PacketMsg::GameRequest(p_id)) => {
-                            if let Err(e) = logic_sender.send(LogicMessage::PlayerMsg(reply_to.clone(), MsgIn::GameRequest(p_id))) {
-                                log::error!("Cannot send player message, {e}");
+                            Ok(PacketMsg::Ping(_player_id, _board_id)) => log::debug!("Ping from WebSocket player {player_id}"),
+                            Ok(PacketMsg::GameRequest(p_id)) => {
+                                if let Err(e) = logic_sender.send(LogicMessage::PlayerMsg(reply_to.clone(), MsgIn::GameRequest(p_id))) {
+                                    log::error!("Cannot send player message, {e}");
+                                }
                             }
-                        }
-                        Ok(PacketMsg::Input(p_id, b_id, key)) => {
-                            if let Err(e) = logic_sender.send(LogicMessage::PlayerMsg(reply_to.clone(), MsgIn::Input(p_id, b_id, key))) {
-                                log::error!("Cannot send player message, {e}");
+                            Ok(PacketMsg::Input(p_id, b_id, key)) => {
+                                if let Err(e) = logic_sender.send(LogicMessage::PlayerMsg(reply_to.clone(), MsgIn::Input(p_id, b_id, key))) {
+                                    log::error!("Cannot send player message, {e}");
+                                }
                             }
+                            Err(e) => log::warn!("WebSocket parse error: {e:?}"),
                         }
-                        Err(e) => log::warn!("WebSocket parse error: {e:?}"),
                     },
                     // Ping/Pong frames are answered by tungstenite itself; text is not part of the protocol.
                     Some(Ok(Message::Close(_))) | None => {

@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex};
 use std::sync::atomic::AtomicU64;
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
+use metrics::counter;
 use rand::Rng;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use crate::server_logic::LogicMessage;
@@ -111,6 +112,7 @@ async fn handle_connection(mut stream: tokio::net::TcpStream, addr: SocketAddr, 
                     TcpMessage::SetOpponent(opponent) => opponent_id = Some(opponent),
                 }
             }
+            //todo IMPORTANT, potential bug; its a stream, packets can be concatenated or split! use "read_exact" instead!
             res = stream.read(&mut buffer) => {
                 match res {
                     Ok(0) => {
@@ -122,15 +124,21 @@ async fn handle_connection(mut stream: tokio::net::TcpStream, addr: SocketAddr, 
                     }
                     Ok(len) => {
                         log::debug!("Read {} bytes from {} client: {:?}", len, player_id, &buffer[..len]);
+                        counter!("volleyball_packets_received_total", "transport" => "tcp").increment(1);
                         match udp_server::parse_packet(&buffer[..len]) {
                             Ok(m) => match m {
                                 PacketMsg::PlayerIdRequest => {
-                                    if let Err(e) = stream.write_all(&player_id.to_le_bytes()).await {
-                                        log::error!("Cannot send TCP, {player_id}, error: {e}");
-                                        if let Err(e) = logic_sender.send(LogicMessage::Disconnect(player_id, opponent_id)) {
-                                            log::error!("Cannot send LogicMessage");
+                                    match stream.write_all(&player_id.to_le_bytes()).await {
+                                        Ok(_) => {
+                                            counter!("volleyball_packets_sent_total", "transport" => "tcp").increment(1);
                                         }
-                                        break;
+                                        Err(e) => {
+                                            log::error!("Cannot send TCP, {player_id}, error: {e}");
+                                            if let Err(e) = logic_sender.send(LogicMessage::Disconnect(player_id, opponent_id)) {
+                                                log::error!("Cannot send LogicMessage");
+                                            }
+                                            break;
+                                        }
                                     }
                                 }
                                 // todo remove player_id and board_id from ping, it is recognize by the connection itself
