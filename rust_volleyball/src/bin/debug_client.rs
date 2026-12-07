@@ -26,7 +26,15 @@ async fn main() {
     let mut buff = [0; 64];
 
     packet[..8].copy_from_slice(&id_request_msg);
+    // Byte 24: client OS code for the server's connection metric (see ClientOs in udp_server.rs).
+    packet[24] = match std::env::consts::OS {
+        "windows" => 1,
+        "macos" => 2,
+        "linux" => 3,
+        _ => 6,
+    };
     tcp_socket.write_all(&packet).unwrap();
+    packet[24] = 0;
     let len = tcp_socket.read(&mut buff).unwrap();
     let player_id = u64::from_le_bytes(buff[..len].try_into().unwrap());
     println!("PLAYER ID: {player_id}");

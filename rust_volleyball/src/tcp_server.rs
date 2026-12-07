@@ -127,7 +127,8 @@ async fn handle_connection(mut stream: tokio::net::TcpStream, addr: SocketAddr, 
                         counter!("volleyball_packets_received_total", "transport" => "tcp").increment(1);
                         match udp_server::parse_packet(&buffer[..len]) {
                             Ok(m) => match m {
-                                PacketMsg::PlayerIdRequest => {
+                                PacketMsg::PlayerIdRequest(os) => {
+                                    counter!("volleyball_connections_total", "transport" => "tcp", "os" => os.label()).increment(1);
                                     match stream.write_all(&player_id.to_le_bytes()).await {
                                         Ok(_) => {
                                             counter!("volleyball_packets_sent_total", "transport" => "tcp").increment(1);

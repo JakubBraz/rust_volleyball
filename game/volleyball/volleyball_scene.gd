@@ -354,15 +354,37 @@ func _send_fast(packet: PackedByteArray) -> Error:
 
 
 func _send_player_id_request() -> void:
-	# Build 32-byte packet: magic (6) + opcode (2) + padding (24)
+	# Build 32-byte packet: magic (6) + opcode (2) + padding (16) + OS code (1) + padding (7)
 	var packet := PackedByteArray()
 	packet.append_array(MAGIC_HEADER)
 	packet.append_array(OPCODE_PLAYER_ID_REQUEST)
 	packet.resize(32)  # Pad to 32 bytes
-	
+	packet[24] = _client_os_code()
+
 	var error := _send_reliable(packet)
 	if error != OK:
 		push_error("Failed to send player ID request: %s" % error_string(error))
+
+
+# OS code sent in byte 24 of the player ID request, used only for the server's per-OS
+# connection metric. Must match ClientOs in udp_server.rs:
+# 0 = not reported, 1 = Windows, 2 = macOS, 3 = Linux/BSD, 4 = Android, 5 = iOS, 6 = other,
+# 7 = web. A web build always reports 7, not the OS its browser runs on.
+func _client_os_code() -> int:
+	if OS.has_feature("web"):
+		return 7
+	match OS.get_name():
+		"Windows":
+			return 1
+		"macOS":
+			return 2
+		"Linux", "FreeBSD", "NetBSD", "OpenBSD", "BSD":
+			return 3
+		"Android":
+			return 4
+		"iOS":
+			return 5
+	return 6
 
 
 func _handle_tcp_data(data: PackedByteArray) -> void:

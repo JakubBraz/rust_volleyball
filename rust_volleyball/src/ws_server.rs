@@ -123,7 +123,8 @@ async fn handle_connection(stream: TcpStream, addr: SocketAddr, logic_sender: Se
                     Some(Ok(Message::Binary(data))) => {
                         counter!("volleyball_packets_received_total", "transport" => "ws").increment(1);
                         match udp_server::parse_packet(&data) {
-                            Ok(PacketMsg::PlayerIdRequest) => {
+                            Ok(PacketMsg::PlayerIdRequest(os)) => {
+                                counter!("volleyball_connections_total", "transport" => "ws", "os" => os.label()).increment(1);
                                 match ws_write.send(Message::binary(player_id.to_le_bytes().to_vec())).await {
                                     Ok(_) => {
                                         counter!("volleyball_packets_sent_total", "transport" => "ws").increment(1);

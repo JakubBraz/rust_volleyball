@@ -12,6 +12,7 @@ Online 2-player volleyball game in the style of Blobby Volley. A **Rust server i
 rust_volleyball/              repo root
 ├── CLAUDE.md
 ├── .gitattributes            Git LFS rules (binary assets)
+├── monitoring/               Prometheus config + Grafana dashboard JSON; see monitoring/README.md
 ├── rust_volleyball/          Rust crate: game server + debug tools
 │   └── src/
 │       ├── lib.rs            GameState: rapier2d world, rules, scoring, input handling
@@ -86,6 +87,8 @@ Ports: **TCP 12541**, **UDP 12542** and **WebSocket 12543**, server binds `0.0.0
 **WebSocket transport** (web clients; browsers have no raw TCP/UDP): every packet below is sent unchanged as one binary WebSocket message, in both directions, over a single connection. The client uses it automatically in the Web export (`OS.has_feature("web")`), or on desktop with `godot --path game/volleyball -- --websocket`. A page served over HTTPS can only use `wss://`. The server itself only speaks plain `ws://`; in production, Caddy provides TLS in front of it (see Deployment).
 
 **Client → server** (32 bytes, over TCP or UDP): `magic ":):P:D" [58,41,58,80,58,68]` (6) + opcode (2) + player_id u64 (8) + board_id u64 (8) + padding (8)
+
+The player ID request also carries the **client OS** in byte 24 (the first padding byte), only for the server's `volleyball_connections_total{transport, os}` metric: 0 = not reported (older clients), 1 = Windows, 2 = macOS, 3 = Linux/BSD, 4 = Android, 5 = iOS, 6 = other, 7 = web. Unknown codes map to `other` on the server. The web build always reports 7, not the OS its browser runs on. Keep `ClientOs` (`udp_server.rs`), `_client_os_code()` (`volleyball_scene.gd`) and `debug_client.rs` in sync.
 
 | Opcode | Meaning | Channel |
 |---|---|---|

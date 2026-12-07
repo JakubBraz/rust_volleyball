@@ -102,9 +102,60 @@ pub enum MsgIn {
     Input(u64, u64, Key),
 }
 
+/// The client's operating system, reported in byte 24 of the player ID request.
+/// Used only for the per-OS connection metric. Must match `_client_os_code()` in volleyball_scene.gd.
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum ClientOs {
+    /// Code 0: not reported (clients older than this field send zeros).
+    Unknown,
+    Windows,
+    MacOs,
+    Linux,
+    Android,
+    Ios,
+    /// Code 6, and any code this server doesn't know yet (e.g. a newer client on a new platform).
+    Other,
+    /// Code 7: the web (browser) build, whatever OS the browser runs on.
+    Web,
+}
+
+impl ClientOs {
+    pub const ALL: [ClientOs; 8] = [
+        ClientOs::Unknown, ClientOs::Windows, ClientOs::MacOs, ClientOs::Linux,
+        ClientOs::Android, ClientOs::Ios, ClientOs::Other, ClientOs::Web,
+    ];
+
+    pub fn from_code(code: u8) -> Self {
+        match code {
+            0 => ClientOs::Unknown,
+            1 => ClientOs::Windows,
+            2 => ClientOs::MacOs,
+            3 => ClientOs::Linux,
+            4 => ClientOs::Android,
+            5 => ClientOs::Ios,
+            7 => ClientOs::Web,
+            _ => ClientOs::Other,
+        }
+    }
+
+    /// Metric label value. A fixed set, so the number of time series stays small.
+    pub fn label(self) -> &'static str {
+        match self {
+            ClientOs::Unknown => "unknown",
+            ClientOs::Windows => "windows",
+            ClientOs::MacOs => "macos",
+            ClientOs::Linux => "linux",
+            ClientOs::Android => "android",
+            ClientOs::Ios => "ios",
+            ClientOs::Other => "other",
+            ClientOs::Web => "web",
+        }
+    }
+}
+
 #[derive(Debug, PartialEq)]
 pub enum PacketMsg {
-    PlayerIdRequest,
+    PlayerIdRequest(ClientOs),
     GameRequest(u64),
     Input(u64, u64, Key),
     Ping(u64, u64),
@@ -124,7 +175,7 @@ pub fn parse_packet(data: &[u8]) -> Result<PacketMsg, ParseError> {
         let board_id = u64::from_le_bytes(data[16..24].try_into().unwrap());
         match data[6..8] {
             [11, 13] => Ok(PacketMsg::GameRequest(player_id)),
-            [13, 22] => Ok(PacketMsg::PlayerIdRequest),
+            [13, 22] => Ok(PacketMsg::PlayerIdRequest(ClientOs::from_code(data[24]))),
             [17, 23] => Ok(PacketMsg::Input(player_id, board_id, Key::Left(true))),
             [25, 99] => Ok(PacketMsg::Input(player_id, board_id, Key::Left(false))),
             [37, 31] => Ok(PacketMsg::Input(player_id, board_id, Key::Right(true))),
@@ -163,7 +214,7 @@ fn parse_to_packet(state: &GameStateSerialized) -> [u8; 64] {
 
 mod test {
     use crate::udp_server::Key::{Jump, Left, Right};
-    use crate::udp_server::{parse_packet, PacketMsg, ParseError};
+    use crate::udp_server::{parse_packet, ClientOs, PacketMsg, ParseError};
 
     #[test]
     fn test_parse_packet() {
@@ -173,7 +224,10 @@ mod test {
         assert_eq!(parse_packet(&[]), Err(ParseError));
         assert_eq!(parse_packet(&[b":):P:D".as_slice(), &[11, 13]].concat()), Err(ParseError));
         assert_eq!(parse_packet(&[b":):P:D".as_slice(), &[11, 13], &[0; 8], &[0; 16]].concat()), Ok(PacketMsg::GameRequest(0)));
-        assert_eq!(parse_packet(&[b":):P:D".as_slice(), &[13, 22], &[0; 8], &[0; 16]].concat()), Ok(PacketMsg::PlayerIdRequest));
+        assert_eq!(parse_packet(&[b":):P:D".as_slice(), &[13, 22], &[0; 8], &[0; 16]].concat()), Ok(PacketMsg::PlayerIdRequest(ClientOs::Unknown)));
+        assert_eq!(parse_packet(&[b":):P:D".as_slice(), &[13, 22], &[0; 16], &[4], &[0; 7]].concat()), Ok(PacketMsg::PlayerIdRequest(ClientOs::Android)));
+        assert_eq!(parse_packet(&[b":):P:D".as_slice(), &[13, 22], &[0; 16], &[7], &[0; 7]].concat()), Ok(PacketMsg::PlayerIdRequest(ClientOs::Web)));
+        assert_eq!(parse_packet(&[b":):P:D".as_slice(), &[13, 22], &[0; 16], &[200], &[0; 7]].concat()), Ok(PacketMsg::PlayerIdRequest(ClientOs::Other)));
         assert_eq!(parse_packet(&[b":):P:D".as_slice(), &[17, 23], &one, &one, &[0; 8]].concat()), Ok(PacketMsg::Input(1, 1, Left(true))));
         assert_eq!(parse_packet(&[b":):P:D".as_slice(), &[25, 99], &99u64.to_le_bytes(), &one, &[0; 8]].concat()), Ok(PacketMsg::Input(99, 1, Left(false))));
         assert_eq!(parse_packet(&[b":):P:D".as_slice(), &[37, 31], &99u64.to_le_bytes(), &one, &[0; 8]].concat()), Ok(PacketMsg::Input(99, 1, Right(true))));

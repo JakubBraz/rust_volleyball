@@ -1,5 +1,6 @@
 use metrics_exporter_prometheus::{Matcher, PrometheusBuilder};
 use rust_volleyball::{server_logic, tcp_server, udp_server, ws_server};
+use rust_volleyball::udp_server::ClientOs;
 use std::net::UdpSocket;
 use std::sync::mpsc::channel;
 use std::thread::spawn;
@@ -39,6 +40,13 @@ fn main() {
         .expect("failed to setup metric buckets")
         .install()
         .expect("failed to start Prometheus exporter");
+
+    // Register the per-OS connection counters at 0, so increase() also sees the first connection.
+    for transport in ["tcp", "ws"] {
+        for os in ClientOs::ALL {
+            metrics::counter!("volleyball_connections_total", "transport" => transport, "os" => os.label()).absolute(0);
+        }
+    }
 
     let udp_socket = UdpSocket::bind("0.0.0.0:12542").unwrap();
     let socket_sender = udp_socket.try_clone().unwrap();
